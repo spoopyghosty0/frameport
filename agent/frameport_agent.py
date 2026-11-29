@@ -212,27 +212,72 @@ def find_app_id(appid):
 APPINFO = os.path.join(STEAM, "appcache/appinfo.vdf")
 
 
-def appinfo_entries(want=None, path=APPINFO):
-    """Parse Steam's appinfo.vdf (v28/v29) into {appid: appinfo dict}; only the apps in `want` (or all)."""
-    data = open(path, "rb").read()
+def _parse_appinfo(data, want=None, *, shard=False):
+    """Parse a legacy appinfo.vdf or one Steam v42 appinfo shard."""
     magic = struct.unpack_from("<I", data, 0)[0]
-    if magic >> 8 != 0x075644 or magic & 0xFF not in (0x28, 0x29):
+    version = magic & 0xFF
+    if magic >> 8 != 0x075644 or version not in ((0x2A,) if shard else (0x28, 0x29)):
         raise AgentError(f"unknown appinfo.vdf version {magic:#x}")
-    v29 = magic & 0xFF == 0x29
-    strings = []
-    end = len(data)
-    if v29:
-        str_off = struct.unpack_from("<q", data, 8)[0]
-        n = struct.unpack_from("<I", data, str_off)[0]
-        p = str_off + 4
-        for _ in range(n):
-            e = data.index(b"\0", p)
+
+    if shard:
+        # v42: 44-byte header, fixed-size index, shard-local string table, then
+        # data records. The index summaries aren't needed to read binary KV.
+        (universe, shard_id, shard_count, app_count, index_size, string_count,
+         string_size, data_size, _index_crc, _header_crc) = struct.unpack_from("<10I", data, 4)
+        index_start = 44
+        strings_start = index_start + index_size
+        data_start = strings_start + string_size
+        if data_start + data_size > len(data):
+            raise AgentError("truncated appinfo shard")
+
+        strings = []
+        p = strings_start
+        for _ in range(string_count):
+            e = data.index(b"\0", p, strings_start + string_size)
             strings.append(data[p:e].decode("utf-8", "replace"))
             p = e + 1
-        end = str_off
+
+        entries = []
+        p = index_start
+        index_end = index_start + index_size
+        for _ in range(app_count):
+            if p + 16 > index_end:
+                raise AgentError("truncated appinfo shard index")
+            appid, data_off, entry_size, summary_size = struct.unpack_from("<4I", data, p)
+            p += 16
+            if p + summary_size > index_end:
+                raise AgentError("invalid appinfo shard summary size")
+            if want is None or appid in want:
+                entries.append((appid, data_start + data_off, entry_size))
+            p += summary_size
+        keyed = True
+    else:
+        v29 = version == 0x29
+        strings = []
+        end = len(data)
+        if v29:
+            str_off = struct.unpack_from("<q", data, 8)[0]
+            n = struct.unpack_from("<I", data, str_off)[0]
+            p = str_off + 4
+            for _ in range(n):
+                e = data.index(b"\0", p)
+                strings.append(data[p:e].decode("utf-8", "replace"))
+                p = e + 1
+            end = str_off
+        keyed = v29
+        entries = []
+        p = 16 if v29 else 8
+        while p + 8 <= end:
+            appid, size = struct.unpack_from("<II", data, p)
+            if appid == 0:
+                break
+            body = p + 8
+            if want is None or appid in want:
+                entries.append((appid, body + 60, size - 60))
+            p = body + size
 
     def key(p):
-        if v29:
+        if keyed:
             return strings[struct.unpack_from("<I", data, p)[0]], p + 4
         e = data.index(b"\0", p)
         return data[p:e].decode("utf-8", "replace"), e + 1
@@ -260,19 +305,35 @@ def appinfo_entries(want=None, path=APPINFO):
             else:
                 raise AgentError(f"unsupported appinfo value type {t}")
 
-    out, p = {}, 16 if v29 else 8
-    while p + 8 <= end:
-        appid, size = struct.unpack_from("<II", data, p)
-        if appid == 0:
-            break
-        body = p + 8
-        if want is None or appid in want:
-            try:
-                obj, _ = kv(body + 60)  # infostate, last updated, pics token, sha1, change number, binary sha1
-                out[appid] = obj.get("appinfo", obj)
-            except (AgentError, IndexError, struct.error, ValueError):
-                pass
-        p = body + size
+    out = {}
+    for appid, offset, _size in entries:
+        try:
+            # A v42 data record starts with its binary SHA-1. Older records
+            # include 60 bytes of metadata before the KV blob.
+            obj, _ = kv(offset + (20 if shard else 0))
+            out[appid] = obj.get("appinfo", obj)
+        except (AgentError, IndexError, struct.error, ValueError):
+            pass
+    return out
+
+
+def appinfo_entries(want=None, path=APPINFO):
+    """Parse Steam appinfo metadata from legacy v40/v41 or v42 shard files."""
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            return _parse_appinfo(f.read(), want)
+
+    shard_dir = os.path.join(os.path.dirname(path), "appinfo")
+    shard_paths = sorted(glob.glob(os.path.join(shard_dir, "appinfo_*.vdf")))
+    if not shard_paths:
+        # Preserve the previous FileNotFoundError behavior if neither layout exists.
+        with open(path, "rb") as f:
+            return _parse_appinfo(f.read(), want)
+
+    out = {}
+    for shard_path in shard_paths:
+        with open(shard_path, "rb") as f:
+            out.update(_parse_appinfo(f.read(), want, shard=True))
     return out
 
 
