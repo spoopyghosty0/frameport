@@ -389,6 +389,39 @@ def test_appinfo_parser(monkeypatch, tmp_path):
     assert out[7]["common"]["name"] == "Compat List"
     assert out[7]["extended"]["compat_tools"]["proton-x-arm64"] == {"from_oslist": "windows", "appid": 99}
 
+def test_appinfo_shard_parser(monkeypatch, tmp_path):
+    import struct
+
+    a = load_agent(monkeypatch, tmp_path)
+    keys = ["appinfo", "common", "name"]
+    key_id = {name: i for i, name in enumerate(keys)}
+
+    def string(key, value):
+        return b"\x01" + struct.pack("<I", key_id[key]) + value.encode() + b"\0"
+
+    def mapping(key, body):
+        return b"\x00" + struct.pack("<I", key_id[key]) + body + b"\x08"
+
+    kv = mapping("appinfo", mapping("common", string("name", "Compat List"))) + b"\x08"
+    record = b"\0" * 20 + kv  # v42 data records start with a 20-byte SHA-1
+    index = struct.pack("<4I", 7, 0, len(record), 0)
+    string_table = b"".join(key.encode() + b"\0" for key in keys)
+
+    # v42 header: magic, universe, shard details, index/table/data sizes and CRCs.
+    header = struct.pack(
+        "<11I", 0x0756442A, 1, 0, 256, 1,
+        len(index), len(keys), len(string_table), len(record), 0, 0,
+    )
+
+    shard_dir = tmp_path / "appcache" / "appinfo"
+    shard_dir.mkdir(parents=True)
+    (shard_dir / "appinfo_00.vdf").write_bytes(
+        header + index + string_table + record
+    )
+
+    result = a.appinfo_entries(path=str(tmp_path / "appcache" / "appinfo.vdf"))
+    assert result[7]["common"]["name"] == "Compat List"
+
 
 def test_run_tree_kills_the_whole_group(monkeypatch, tmp_path):
     """Wine leaves children holding the output open; a timeout must still return and kill them."""
