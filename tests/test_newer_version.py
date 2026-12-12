@@ -140,8 +140,10 @@ def test_install_records_the_version(tmp_path, monkeypatch):
     pipeline.install_linux(pkg, T(), Reporter(), add_to_library=False)
     assert got["source_id"] == sid and 0 < got["changed_since"] <= time.time()  # since the last install there
     assert library.game(pkg)["installs"]["Frame"]["source_id"] == sid
+    last = library.game(pkg)["installs"]["Frame"]["time"]
     pipeline.install_linux(pkg, T(), Reporter(), add_to_library=False)
-    assert got["changed_since"] is None  # this version is there already: resumes as usual
+    # this version is there already: only same-size files changed since that install are compared (GitHub #742)
+    assert got["changed_since"] == last
 
 
 # ------------------------------------------------------------------------------------------ PC VR (Rift) games

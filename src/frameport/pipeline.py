@@ -935,15 +935,15 @@ def install_linux(package: str, target: Target, reporter: Reporter, add_to_libra
 
 
 def _source_args(entry: dict, label: str) -> dict:
-    """source_id (recorded with the install) and changed_since for a Linux app / PC VR game install: after a newer
-    version was added (replace_linux_app/replace_rift_game), files changed since the last install there are sent
-    again even when the Frame has a file of the same size (0 = the last install is unknown: every file)."""
-    sid = entry.get("source_id")
-    if not sid:
-        return {}
+    """source_id (recorded with the install, GitHub #161: a newer version was added) and changed_since for a Linux
+    app / PC VR game install: the last install there. Files the Frame has with the same size that changed on this PC
+    after it are compared by a sampled hash and sent again when they differ (GitHub #742; 0 = the last install is
+    unknown: every such file is compared)."""
     rec = (entry.get("installs") or {}).get(label) or {}
-    return {"source_id": sid,
-            "changed_since": None if rec.get("source_id") == sid else float(rec.get("time") or 0)}
+    out = {"changed_since": float(rec.get("time") or 0)}
+    if entry.get("source_id"):
+        out["source_id"] = entry["source_id"]
+    return out
 
 
 def add_game(src: SourceGame, reporter: Reporter | None = None) -> dict:

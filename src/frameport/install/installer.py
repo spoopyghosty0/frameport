@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
 import posixpath
 import threading
@@ -106,8 +107,13 @@ def update_existing(frame: Frame, entry: dict, deployment: dict, plan, recipe: R
         names = frame_names(entry["package"], local)
         manifest = {names.get(rel, rel): size for rel, size in local.items()}
         moved = _reuse_renamed(frame, names, local, prep, reporter)
-        pending = [(Path(entry["data_dir"]) / rel, f"obb/{names.get(rel, rel)}", size) for rel, size in local.items()
-                   if names.get(rel, rel) not in moved and prep["existing_obb"].get(names.get(rel, rel)) != size]
+        items = [(Path(entry["data_dir"]) / rel, f"obb/{names.get(rel, rel)}", size) for rel, size in local.items()]
+        same = [(path, rel) for path, rel, size in items
+                if rel[4:] in moved or prep["existing_obb"].get(rel[4:]) == size]
+        resend = resend_same_size(frame, same, prep["incoming"], posixpath.join(prep["base"], "lepton-app"),
+                                  last_install_time(entry, frame), reporter)
+        kept = {rel for _, rel in same} - resend
+        pending = [item for item in items if item[1] not in kept]
         need = sum(size for _, _, size in pending)
         if need > prep["free_bytes"] - (1 << 30):
             raise RuntimeError("not enough space on the Frame for the changed game data + 1 GiB headroom")
@@ -198,6 +204,10 @@ def install(frame: Frame, plan: InstallPlan, reporter: Reporter) -> dict:
     for rel in _reuse_renamed(frame, names, local, prep, reporter):
         existing[rel] = manifest[rel]
     to_send = [rel for rel, size in manifest.items() if existing.get(rel) != size]
+    resend = resend_same_size(frame, [(plan.data_dir / source[rel], f"obb/{rel}") for rel in manifest
+                                      if rel not in to_send], prep["incoming"],
+                              posixpath.join(prep["base"], "lepton-app"), last_install_time(entry, frame), reporter)
+    to_send += [rel for rel in manifest if f"obb/{rel}" in resend]
     _relink_installed(frame, plan.data_dir, {r: s for r, s in manifest.items() if r not in to_send},
                       posixpath.join(prep["base"], "lepton-app", "obb"), reporter, source)
     need = sum(manifest[r] for r in to_send) + (0 if prep["same_apk"] else plan.apk.stat().st_size)
@@ -309,13 +319,13 @@ class PcvrPlan:
     dest: str | None = None
     overlay: dict | None = None  # a SteamVR overlay app: the agent's overlay argument (analysis/vroverlay.py)
     source_id: str | None = None  # which version of the game folder (GitHub #161: a newer one was added)
-    changed_since: float | None = None  # a newer version: game files changed after this are sent again (see below)
+    changed_since: float | None = None  # the last install: same-size game files changed after it are compared
 
 
 def changed_since(path: Path, since: float | None) -> bool:
-    """A newer version of a Linux app / PC VR game (GitHub #161): uploads skip files the Frame has with the same
-    size, so a changed file of the same size would stay old. Files written (or unpacked: ctime) after the last
-    install are sent again; since=None (no newer version) never, 0 (last install unknown) always."""
+    """Whether a file the Frame has with the same size may have changed (GitHub #161/#742): written (or unpacked:
+    ctime) after the last install there. since=None never, 0 (last install unknown) always. resend_same_size then
+    compares a sampled hash."""
     if since is None:
         return False
     try:
@@ -323,6 +333,83 @@ def changed_since(path: Path, since: float | None) -> bool:
     except OSError:
         return True
     return max(st.st_mtime, st.st_ctime) > since
+
+
+# Sampled content hash (GitHub #742); the agent's sample_sha256 reads the same ranges (keep both equal).
+SAMPLE_EDGE = 4 << 20  # the first and the last 4 MiB
+SAMPLE_CHUNK = 1 << 20  # + 8 evenly spaced 1 MiB chunks in between
+SAMPLE_INNER = 8
+
+
+def sample_ranges(size: int) -> list[tuple[int, int]]:
+    """(offset, length) ranges the sampled hash reads: all of a file up to 16 MiB."""
+    if size <= 2 * SAMPLE_EDGE + SAMPLE_INNER * SAMPLE_CHUNK:
+        return [(0, size)]
+    span = size - 2 * SAMPLE_EDGE - SAMPLE_CHUNK
+    inner = [(SAMPLE_EDGE + span * (i + 1) // (SAMPLE_INNER + 1), SAMPLE_CHUNK) for i in range(SAMPLE_INNER)]
+    return [(0, SAMPLE_EDGE), *inner, (size - SAMPLE_EDGE, SAMPLE_EDGE)]
+
+
+def sample_sha256(path: Path) -> str:
+    """SHA-256 over the file's size and its sampled ranges: tells a changed file of the same size from the Frame's
+    copy without reading gigabytes on both sides."""
+    size = os.path.getsize(path)
+    h = hashlib.sha256(b"fp-sample-1 %d\n" % size)
+    with open(path, "rb") as f:
+        for offset, length in sample_ranges(size):
+            f.seek(offset)
+            while length > 0:
+                chunk = f.read(min(length, 1 << 20))
+                if not chunk:
+                    break
+                h.update(chunk)
+                length -= len(chunk)
+    return h.hexdigest()
+
+
+def last_install_time(entry: dict | None, frame) -> float:
+    """When the game was last installed on this Frame (its library install record), 0 when unknown."""
+    label = getattr(getattr(frame, "target", None), "label", None)
+    rec = ((entry or {}).get("installs") or {}).get(label) or {}
+    try:
+        return float(rec.get("time") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def resend_same_size(frame, same: list[tuple[Path, str]], incoming: str, installed: str, since: float | None,
+                     reporter: Reporter) -> set[str]:
+    """Which files the Frame already has with the same size are sent again (GitHub #742, the owner's rule): a file
+    not changed on this PC since the last install there (changed_since) stays; a newer one (or the last install is
+    unknown) is compared by a sampled hash of both copies and sent when they differ, or when the Frame can't tell
+    (an agent without sample_hashes, no file to hash). same: (local path, upload rel) pairs; the Frame's copy is
+    incoming/<rel> (an interrupted upload) or else <installed>/<rel>. Returns the upload rels to send."""
+    newer = {rel: local for local, rel in same if changed_since(local, since)}
+    if not newer:
+        return set()
+    reporter.check_cancel()
+    try:
+        reply = frame.agent("sample_hashes", timeout=None, files={
+            rel: [posixpath.join(incoming, rel), posixpath.join(installed, rel)] for rel in newer})
+        remote = reply.get("hashes") if isinstance(reply, dict) else None
+        if not isinstance(remote, dict):
+            raise ValueError("no hashes in the reply")
+    except Exception as exc:  # noqa: BLE001 - an older agent: send the newer files, as an install from scratch would
+        reporter.log(f"{len(newer)} file(s) changed on this PC since the last install; the Frame can't compare them "
+                     f"({exc}): sending them again")
+        return set(newer)
+    changed = set()
+    for rel, local in newer.items():
+        reporter.check_cancel()
+        try:
+            mine = sample_sha256(local)
+        except OSError:
+            mine = None
+        if not mine or remote.get(rel) != mine:
+            changed.add(rel)
+    reporter.log(f"{len(newer)} file(s) of the same size changed on this PC since the last install: "
+                 f"{len(changed)} differ from the Frame's copy and are sent again")
+    return changed
 
 
 def _recipe_record(recipe: dict | None, source_id: str | None) -> dict | None:
@@ -369,8 +456,11 @@ def install_pcvr(frame: Frame, plan: PcvrPlan, reporter: Reporter) -> dict:
         manifests["helpers"] = {p.name: p.stat().st_size for p in sorted(helpers.iterdir()) if p.is_file()}
         sources["helpers"] = helpers
     to_send = [(t, rel) for t, m in manifests.items() for rel, size in m.items()
-               if prep["existing"].get(t, {}).get(rel) != size
-               or t == "game" and changed_since(plan.game_dir / rel, plan.changed_since)]
+               if prep["existing"].get(t, {}).get(rel) != size]
+    resend = resend_same_size(frame, [(plan.game_dir / rel, f"game/{rel}") for rel in manifests["game"]
+                                      if ("game", rel) not in to_send], prep["incoming"], prep["base"],
+                              plan.changed_since, reporter)
+    to_send += [("game", rel) for rel in manifests["game"] if f"game/{rel}" in resend]
     need = sum(manifests[t][rel] for t, rel in to_send)
     if need > prep["free_bytes"] - (1 << 30):
         raise RuntimeError(f"not enough space on the Frame: need {need / 2**30:.1f} GiB + 1 GiB headroom, "
@@ -438,7 +528,7 @@ class LinuxPlan:
     desktop_icon: bool = True  # with it, a copy on Desktop Mode's desktop (GitHub #212)
     overlay: dict | None = None  # a SteamVR overlay app: the agent's overlay argument (analysis/vroverlay.py)
     source_id: str | None = None  # which version of the app (GitHub #161: a newer one was added)
-    changed_since: float | None = None  # a newer version: files changed after this are sent again
+    changed_since: float | None = None  # the last install: same-size files changed after it are compared
 
 
 def install_linux(frame: Frame, plan: LinuxPlan, reporter: Reporter) -> dict:
@@ -453,8 +543,10 @@ def install_linux(frame: Frame, plan: LinuxPlan, reporter: Reporter) -> dict:
     else:
         manifest = local_data_manifest(plan.root)
         manifest = {k: v for k, v in manifest.items() if not k.startswith(".unpacked")}
-    to_send = [rel for rel, size in manifest.items() if prep["existing"].get("app", {}).get(rel) != size
-               or changed_since(plan.root / rel, plan.changed_since)]
+    to_send = [rel for rel, size in manifest.items() if prep["existing"].get("app", {}).get(rel) != size]
+    resend = resend_same_size(frame, [(plan.root / rel, f"app/{rel}") for rel in manifest if rel not in to_send],
+                              prep["incoming"], prep["base"], plan.changed_since, reporter)
+    to_send += [rel for rel in manifest if f"app/{rel}" in resend]
     need = sum(manifest[rel] for rel in to_send)
     if need > prep["free_bytes"] - (1 << 30):
         raise RuntimeError(f"not enough space on the Frame: need {need / 2**30:.1f} GiB + 1 GiB headroom, "

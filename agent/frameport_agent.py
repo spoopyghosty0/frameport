@@ -143,6 +143,61 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+# Sampled content hash of a game file (GitHub #742): an update re-sends a file the Frame already has with the same size
+# only when its content differs. The PC computes the same hash (install/installer.py sample_sha256: keep both equal).
+SAMPLE_EDGE = 4 << 20  # the first and the last 4 MiB
+SAMPLE_CHUNK = 1 << 20  # + 8 evenly spaced 1 MiB chunks in between
+SAMPLE_INNER = 8
+
+
+def sample_ranges(size):
+    """(offset, length) ranges the sampled hash reads: all of a file up to 16 MiB."""
+    if size <= 2 * SAMPLE_EDGE + SAMPLE_INNER * SAMPLE_CHUNK:
+        return [(0, size)]
+    span = size - 2 * SAMPLE_EDGE - SAMPLE_CHUNK
+    inner = [(SAMPLE_EDGE + span * (i + 1) // (SAMPLE_INNER + 1), SAMPLE_CHUNK) for i in range(SAMPLE_INNER)]
+    return [(0, SAMPLE_EDGE), *inner, (size - SAMPLE_EDGE, SAMPLE_EDGE)]
+
+
+def sample_sha256(path):
+    size = os.path.getsize(path)
+    h = hashlib.sha256(b"fp-sample-1 %d\n" % size)
+    with open(path, "rb") as f:
+        for offset, length in sample_ranges(size):
+            f.seek(offset)
+            while length > 0:
+                chunk = f.read(min(length, 1 << 20))
+                if not chunk:
+                    break
+                h.update(chunk)
+                length -= len(chunk)
+    return h.hexdigest()
+
+
+def cmd_sample_hashes(args):
+    """Sampled hashes of files on the Frame (GitHub #742). files: {key: [candidate paths]}, the first that exists
+    counts (an interrupted upload's incoming/ copy before the installed one). An unpacked OBB image (its folder) answers
+    with the hash recorded when it was unpacked. hashes[key] = None when there is no file or no recorded hash."""
+    out = {}
+    for key, paths in (args.get("files") or {}).items():
+        out[key] = None
+        for path in paths if isinstance(paths, list) else [paths]:
+            path = os.path.expanduser(str(path))
+            try:
+                if os.path.isfile(path):
+                    out[key] = sample_sha256(path)
+                elif os.path.isdir(path):
+                    with open(os.path.join(path, OBB_MARKER)) as f:
+                        sample = json.load(f).get("sample")
+                    out[key] = sample if isinstance(sample, str) else None
+                else:
+                    continue
+            except (OSError, ValueError, AttributeError):
+                out[key] = None
+            break
+    return {"hashes": out}
+
+
 def check_pkg(pkg):
     if not pkg or not PKG_RE.match(pkg):
         raise AgentError(f"bad package name {pkg!r}")
@@ -7446,7 +7501,7 @@ def cmd_unpack_obb(args):
         files, total = unpack_obb_image(src, tmp)
         with open(os.path.join(tmp, OBB_MARKER), "w") as f:
             json.dump({"size": size, "footer": obb_footer(src), "files": files, "bytes": total,
-                       "time": time.time()}, f)
+                       "sample": sample_sha256(src), "time": time.time()}, f)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise

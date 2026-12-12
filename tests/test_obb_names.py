@@ -203,6 +203,9 @@ def test_install_sends_other_kinds_under_the_games_names(tmp_path, monkeypatch):
 
 def test_install_renames_an_earlier_copy_on_the_frame_instead_of_sending_it(tmp_path, monkeypatch):
     """Installed before this fix under the old name: moved into place on the Frame, nothing uploaded twice."""
+    import time
+
+    monkeypatch.setattr(installer, "last_install_time", lambda entry, frame: time.time() + 60)  # files not newer
     frame, sent, _ = _install(tmp_path, monkeypatch, {"main.203.com.Armature.VR4-003.obb": 5,
                                                       "patch.203.com.Armature.VR4.obb": 3})
     assert sent == [] and frame.renamed == [("/g/lepton-app/obb/main.203.com.Armature.VR4-003.obb",
