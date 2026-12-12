@@ -2089,18 +2089,18 @@ def test_logcat_keeper_reads_from_the_start_when_the_mirror_stays_silent(monkeyp
     a = load_agent(monkeypatch, tmp_path)
     log = tmp_path / "launch.log"
     log.write_text("Lepton v3.0.5 starting up\nBoot complete!\nWaiting for app gg.trs.grappa to exit...\n")
-    calls, _ = run_keeper(a, monkeypatch, log, 13)  # 2 s polls: 20 s of silence after the 1st poll
+    calls, _ = run_keeper(a, monkeypatch, log, 13)  # 2 s polls: 8 s of silence after the 1st poll
     assert len([c for c in calls if c != "terminated"]) == 1
     argv = calls[0]
     assert argv[argv.index("-T") + 1] == "1000.000"
-    assert re.search(r"no logcat line for 2\d s after the app started", log.read_text())
+    assert re.search(r"no logcat line for \d+ s after the app started", log.read_text())
 
 
 def test_logcat_keeper_waits_out_a_short_silence(monkeypatch, tmp_path):
     a = load_agent(monkeypatch, tmp_path)
     log = tmp_path / "launch.log"
     log.write_text("Waiting for app com.x.y to exit...\n")
-    calls, _ = run_keeper(a, monkeypatch, log, 8)  # 16 s: under the 20 s threshold
+    calls, _ = run_keeper(a, monkeypatch, log, 3)  # 6 s: under the 8 s threshold
     assert calls == []
 
 

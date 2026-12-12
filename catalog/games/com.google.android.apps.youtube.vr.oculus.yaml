@@ -1,0 +1,35 @@
+package: com.google.android.apps.youtube.vr.oculus
+title: YouTube VR
+status: works
+notes: 'Starts directly in YouTube''s immersive view, with all of its panels, the in-headset keyboard and sign-in.
+  Videos play up to 4K60 (VP9, decoded in software). "Go to panel mode" stays in immersive view, and the Mixed
+  Reality environment shows the passthrough view.'
+details: 'YouTube''s flat panel normally hands over to its immersive (Impress) activity; the Frame''s kernel faulted
+  during that hand-off while the hardware decoder was playing VP9, so the app starts in immersive view and VP9 is
+  always decoded in software. Impress draws its panels through virtual displays that Android 11 sizes 1x1 until
+  their size changes (frame.impress_view_display_size); the same patch draws 1.92''s home page inside the scene
+  instead of on its own OpenXR layer, which needs Meta''s composition-layer depth test. Optional, off by default: an 8K build (AV1 on the hardware
+  decoder) with device.build_identity and frame.youtube_8k_list plus the experimental 8K video codec.'
+tested_version: 1.88.10, 1.92.11
+engine: Other
+xr: OpenXR
+frame:
+- frame.static_openxr_loader
+- frame.keep_system_libraries
+- frame.youtube_hybrid_mode
+- frame.start_activity
+- frame.impress_view_display_size
+- frame.media_surface_retry
+- frame.hw_video_decode
+- frame.meta_permissions
+device:
+- device.headset_model
+- device.hybrid_app
+- device.text_input_window
+- device.keep_keystore
+adapter:
+  controller_models: 1
+  scene_emul: 1
+  gl_mv_debug: 0
+  gl_hide_multiview: 0
+  gl_hide_msrtt: 0

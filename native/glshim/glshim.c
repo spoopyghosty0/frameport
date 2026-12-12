@@ -308,6 +308,7 @@ static struct {
 
 // gl_highp_markers: a copy of a matching vertex shader's source with highp calculations, else NULL
 static int highp_logs;
+static int external_bias_logs;
 static char *precision_fix(GLuint sh, const char *src) {
     if (!highp_markers[0] || !glfix_markers_match(src, highp_markers)) return NULL;
     GLint type = 0;
@@ -316,6 +317,16 @@ static char *precision_fix(GLuint sh, const char *src) {
     int n = 0;
     char *out = glfix_promote_highp(src, &n);
     if (out && highp_logs < 16) { ++highp_logs; LOG("highp: vertex shader %u: %d mediump -> highp", sh, n); }
+    return out;
+}
+
+static char *external_bias_fix(GLuint sh, const char *src) {
+    int n = 0;
+    char *out = glfix_external_oes_bias(src, &n);
+    if (out && external_bias_logs < 16) {
+        ++external_bias_logs;
+        LOG("external OES: shader %u: removed %d unsupported texture bias argument(s)", sh, n);
+    }
     return out;
 }
 
@@ -568,6 +579,8 @@ static void w_shaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, 
     }
     char *highp = precision_fix(sh, src);
     if (highp) { free(src); src = highp; }
+    char *external = external_bias_fix(sh, src);
+    if (external) { free(src); src = external; }
     const GLchar *one = src;
     r_shaderSourceSet(sh, 1, &one, NULL);
     free(src);
@@ -740,16 +753,25 @@ BV(0) BV(1) BV(2)
 EXPORT void glShaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, const GLint *lens) {
     pthread_once(&once, init);
     if (!d.ShaderSource) return;
-    if (highp_markers[0] && count > 0 && strs) {
+    if (count > 0 && strs) {
         char *src = concat_sources(count, strs, lens);
-        char *highp = src ? precision_fix(sh, src) : NULL;
-        free(src);
+        char *highp = src && highp_markers[0] ? precision_fix(sh, src) : NULL;
         if (highp) {
-            const GLchar *one = highp;
+            free(src);
+            src = highp;
+        }
+        char *external = src ? external_bias_fix(sh, src) : NULL;
+        if (external) {
+            free(src);
+            src = external;
+        }
+        if (src && (highp || external)) {
+            const GLchar *one = src;
             d.ShaderSource(sh, 1, &one, NULL);
-            free(highp);
+            free(src);
             return;
         }
+        free(src);
     }
     d.ShaderSource(sh, count, strs, lens);
 }

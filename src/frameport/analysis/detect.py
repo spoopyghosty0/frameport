@@ -70,7 +70,10 @@ IL2CPP_METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 #     frame.horizon_platform_stub, GitHub #511) (2026-11)
 # 31: obb_mount (the game mounts its OBBs as disk images through StorageManager.mountObb, which Lepton can't:
 #     frame.obb_mount_emul, GitHub #308) (2026-11)
-ANALYSIS_VERSION = 31  # (cortopia_org_id's TMNT layout, GitHub #422, needed no re-analysis: see the patch)
+# 32: static_openxr_loader also finds the newer Google loader layout (one-byte-prefixed "/etc/openxr/", YouTube VR
+#     1.88+): libraries analysed by an older FramePort had none listed, and frame.static_openxr_loader then refused
+#     to build (2026-12)
+ANALYSIS_VERSION = 32  # (cortopia_org_id's TMNT layout, GitHub #422, needed no re-analysis: see the patch)
 
 
 # Android versions by API level (for messages); the Frame's Lepton container runs Android 11 (API 30)

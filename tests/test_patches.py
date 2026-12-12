@@ -681,11 +681,48 @@ def test_start_activity_after_overport_conversion(tmp_path):
     assert axml.vr_activity(manifest) is None  # can't be told apart any more
     a = _analysis()
     a.extra = {**(a.extra or {}), "vr_activity": "org.x.game.QuestActivity"}
-    patch = base.get("frame.start_activity")
+    from frameport.patches.frame.manifest_fixes import StartActivity
+
+    patch = StartActivity()
     with ApkWorkspace(_apk(tmp_path, manifest)) as ws:
         ctx = base.ApkContext(ws, a, {}, Reporter(), {"frame.start_activity": {}})
         assert patch.apply(ctx)
         assert patch.validate(ctx) == [("Only the VR activity is a launcher", True, "org.x.game.QuestActivity")]
+
+
+def test_start_activity_alias_moves_launcher_to_real_activity(tmp_path):
+    """Lepton cannot launch an activity-alias; direct VR launch must retarget its real activity."""
+    from conftest import build_axml
+
+    from frameport.apk import axml
+
+    def intent(cats):
+        out = [("start", "intent-filter", []),
+               ("start", "action", [("name", "str", axml.MAIN)]), ("end", "action")]
+        for category in cats:
+            out += [("start", "category", [("name", "str", category)]), ("end", "category")]
+        return out + [("end", "intent-filter")]
+
+    alias = "org.x.game.InternalImpressActivity"
+    target = "org.x.game.ImpressActivity"
+    manifest = build_axml([
+        ("start", "manifest", [("package", "str", "org.x.game")]), ("start", "application", []),
+        ("start", "activity", [("name", "str", "org.x.game.PanelActivity")]),
+        *intent([axml.LAUNCHER]), ("end", "activity"),
+        ("start", "activity", [("name", "str", target)]), ("end", "activity"),
+        ("start", "activity-alias", [("name", "str", alias), ("targetActivity", "str", target)]),
+        *intent([axml.DEFAULT, axml.VR_CATEGORY]), ("end", "activity-alias"),
+        ("end", "application"), ("end", "manifest"),
+    ])
+    from frameport.patches.frame.manifest_fixes import StartActivity
+
+    patch = StartActivity()
+    params = {"activity": alias}
+    with ApkWorkspace(_apk(tmp_path, manifest)) as ws:
+        ctx = base.ApkContext(ws, _analysis(), params, Reporter(), {"frame.start_activity": params})
+        assert patch.apply(ctx)
+        assert axml.launcher_on_activity(ws.read("AndroidManifest.xml"))
+        assert patch.validate(ctx) == [("Only the VR activity is a launcher", True, target)]
 
 
 def test_haptic_fix_suggested_for_ovrplugin_games():

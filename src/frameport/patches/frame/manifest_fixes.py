@@ -109,6 +109,19 @@ class MetaPermissions(Patch):
         return bool(fixed)
 
 
+# Apps whose VR entry the analysis can't name from the manifest alone. YouTube VR starts as a flat panel that hands
+# over to its immersive (Impress) activity; starting the immersive activity directly avoids that hand-off.
+KNOWN_START_ACTIVITIES = {
+    "com.google.android.apps.youtube.vr.oculus":
+        "com.google.android.apps.youtube.vr.activities.impress.InternalYouTubeVrImpressActivity",
+}
+
+
+def _start_activity(params, analysis) -> str:
+    return ((params or {}).get("activity") or KNOWN_START_ACTIVITIES.get(analysis.package)
+            or (analysis.extra or {}).get("vr_activity") or "")
+
+
 class StartActivity(Patch):
     id = "frame.start_activity"
     needs_vr = False
@@ -121,12 +134,13 @@ class StartActivity(Patch):
                    "app's Android window\".")
     order = 22
     params = [Param("activity", "str", "", "Activity to start (empty: the app's VR activity)")]
+    package_revisions = {"com.google.android.apps.youtube.vr.oculus": 2}  # 2: starts YouTube's immersive view
 
     def applies(self, a):
-        return bool((a.extra or {}).get("vr_activity"))
+        return bool(_start_activity(None, a))
 
     def detect(self, a):
-        vr = (a.extra or {}).get("vr_activity")
+        vr = _start_activity(None, a)
         if not vr:
             return None
         return Suggestion(False, f"The app opens a 2D launcher; its VR part is {vr.rsplit('.', 1)[-1]}. Turn on to "
@@ -136,13 +150,19 @@ class StartActivity(Patch):
         manifest = ctx.ws.read(MANIFEST)
         # the original APK's VR activity (analysis): after OVRPort's conversion every MAIN activity has the VR
         # category, so the converted manifest no longer tells them apart
-        activity = ((ctx.params or {}).get("activity") or (ctx.analysis.extra or {}).get("vr_activity")
-                    or axml.vr_activity(manifest))
+        activity = _start_activity(ctx.params, ctx.analysis) or axml.vr_activity(manifest)
         if not activity:
             ctx.notes.append("no VR activity found")
             return False
         fixed = axml.set_start_activity(manifest, activity)
         if fixed:
+            # The requested entry can be an activity-alias (YouTube VR's public/internal immersive entry is one).
+            # Lepton launches real activities only, so perform the same alias-to-target conversion as Launcher,
+            # after this patch has made that alias the sole launcher.
+            moved = axml.launcher_from_alias(fixed)
+            if moved:
+                fixed = moved
+                ctx.notes.append("launcher moved from the activity-alias to its target activity")
             ctx.ws.put(MANIFEST, fixed)
             ctx.notes.append(f"starts {activity}")
         return bool(fixed)
@@ -152,8 +172,14 @@ class StartActivity(Patch):
         names = axml.Axml(manifest).strings()
         starts = [n for el, n, items in axml.component_filters(manifest) if el in ("activity", "activity-alias")
                   and any(k == "category" and names[i] == axml.LAUNCHER for k, _, i in items)]
-        wanted = (ctx.params or {}).get("activity") or (ctx.analysis.extra or {}).get("vr_activity") or ""
-        ok = len(starts) == 1 and wanted.rsplit(".", 1)[-1] == starts[0].rsplit(".", 1)[-1]
+        wanted = _start_activity(ctx.params, ctx.analysis)
+        targets = {wanted.rsplit(".", 1)[-1]}
+        x = axml.Axml(manifest)
+        alias = next((el for el in x.elements() if el.name == "activity-alias"
+                      and (x.attr_str(el, "name") or "").rsplit(".", 1)[-1] in targets), None)
+        if alias:
+            targets.add((x.attr_str(alias, "targetActivity") or "").rsplit(".", 1)[-1])
+        ok = len(starts) == 1 and starts[0].rsplit(".", 1)[-1] in targets
         return [("Only the VR activity is a launcher", ok, ", ".join(starts))]
 
 

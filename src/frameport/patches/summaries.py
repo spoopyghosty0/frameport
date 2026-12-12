@@ -123,6 +123,14 @@ SUMMARIES = {
     "adapter.surface_native": "Shows Batman: Arkham Shadow's cutscenes; set by that game's recipe.",
     "frame.hw_video_decode": "Plays the game's videos on the Frame's video hardware, so 4K and 8K video runs "
                              "smoothly.",
+    "frame.youtube_8k_list": "YouTube VR uses its quality list that goes up to 8K (4320p). Experimental.",
+    "frame.youtube_hybrid_mode": "Lets YouTube's flat panel enter immersive VR and compiles its video shaders on Lepton.",
+    "frame.impress_view_display_size": "Shows the menus and player controls of Google Impress apps (for example "
+                                       "YouTube VR's immersive mode) instead of black rectangles.",
+    "frame.youtube_signin_passthrough": "Lets you click YouTube VR's main panel while its sign-in pop-up is open "
+                                        "(the pop-up doesn't show on the Frame).",
+    "frame.media_surface_retry": "Lets YouTube VR start the next video after it fell back to its own software "
+                                 "decoder (videos otherwise spin forever).",
     "frame.tbxr_vendor": "Lets Team Beef ports (for example Lambda1VR) start on the Frame.",
     "frame.asset_files": "Lets the game find extra content it keeps next to its data (for example Star Wars Tales' "
                          "seasons).",
@@ -188,6 +196,10 @@ SUMMARIES = {
                            "opens as a flat window.",
     "device.hybrid_app": "Lets apps that start as a 2D panel (e.g. YouTube) switch into VR for 360° videos and full "
                          "screen.",
+    "device.build_identity": "Lets the app see a Quest headset as the Android device instead of Lepton, for apps "
+                             "that offer features or content by headset. Experimental.",
+    "device.keep_keystore": "Keeps the app signed in after an update on the Frame (e.g. YouTube showed only a "
+                            "spinner until you signed in again).",
     "device.steam_gamepad": "Lets the game use your controllers as a gamepad instead of a pointer, for 2D games with "
                             "touch controls (for example SDL games).",
     "device.lepton_env": "Extra settings for the Android container (for testing).",

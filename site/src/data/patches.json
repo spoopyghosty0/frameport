@@ -449,6 +449,11 @@
   "title": "OpenGL ES shader fixes",
   "group": "Game settings"
  },
+ "device.build_identity": {
+  "anchor": "device-build_identity",
+  "title": "Report a Quest headset as the Android device",
+  "group": "Files and settings on the Frame"
+ },
  "device.config_sync": {
   "anchor": "device-config_sync",
   "title": "Keep the game's saved resolution in step",
@@ -487,6 +492,11 @@
  "device.hybrid_app": {
   "anchor": "device-hybrid_app",
   "title": "Hybrid app: allow the switch into VR",
+  "group": "Files and settings on the Frame"
+ },
+ "device.keep_keystore": {
+  "anchor": "device-keep_keystore",
+  "title": "Keep sign-ins after updates",
   "group": "Files and settings on the Frame"
  },
  "device.language": {
@@ -604,6 +614,11 @@
   "title": "Hardware video decoding (H.264, HEVC, VP9)",
   "group": "Steam Frame patches"
  },
+ "frame.impress_view_display_size": {
+  "anchor": "frame-impress_view_display_size",
+  "title": "Impress: show its Android panels (menus, controls)",
+  "group": "Steam Frame patches"
+ },
  "frame.isdk_telemetry": {
   "anchor": "frame-isdk_telemetry",
   "title": "Interaction SDK: telemetry off",
@@ -642,6 +657,11 @@
  "frame.main_process": {
   "anchor": "frame-main_process",
   "title": "Start the game in the app's main process",
+  "group": "Steam Frame patches"
+ },
+ "frame.media_surface_retry": {
+  "anchor": "frame-media_surface_retry",
+  "title": "Video decoder retries when its surface is still busy",
   "group": "Steam Frame patches"
  },
  "frame.meta_depth_occlusion": {
@@ -902,6 +922,21 @@
  "frame.vrapi_stub": {
   "anchor": "frame-vrapi_stub",
   "title": "Quiet Meta's VrApi loader (OpenXR games)",
+  "group": "Steam Frame patches"
+ },
+ "frame.youtube_8k_list": {
+  "anchor": "frame-youtube_8k_list",
+  "title": "YouTube VR: offer the 8K quality list",
+  "group": "Steam Frame patches"
+ },
+ "frame.youtube_hybrid_mode": {
+  "anchor": "frame-youtube_hybrid_mode",
+  "title": "YouTube VR: allow panel to enter immersive mode",
+  "group": "Steam Frame patches"
+ },
+ "frame.youtube_signin_passthrough": {
+  "anchor": "frame-youtube_signin_passthrough",
+  "title": "YouTube VR: main panel clickable while the sign-in pop-up is open",
   "group": "Steam Frame patches"
  },
  "frame.zink_shader_fix": {

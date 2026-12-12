@@ -539,10 +539,37 @@ def patches():
         typer.echo(f"{p.category:8} {p.id:36} {p.title}{flag}")
 
 
+def _patch_param(assignment: str) -> tuple[str, str, object]:
+    """Parse PATCH.KEY=VALUE for recipe patch parameters (not adapter settings)."""
+    left, separator, raw = assignment.partition("=")
+    if not separator or "." not in left:
+        raise typer.BadParameter("patch parameters use PATCH.KEY=VALUE")
+    patch_id, key = left.rsplit(".", 1)
+    patch = base.get(patch_id)
+    param = next((item for item in patch.params if item.key == key), None)
+    if not param:
+        raise typer.BadParameter(f"{patch_id} has no parameter {key}")
+    try:
+        if param.kind == "int":
+            value: object = int(raw)
+        elif param.kind == "float":
+            value = float(raw)
+        elif param.kind == "bool":
+            if raw.lower() not in ("1", "0", "true", "false", "yes", "no", "on", "off"):
+                raise ValueError
+            value = raw.lower() in ("1", "true", "yes", "on")
+        else:
+            value = raw
+    except ValueError:
+        raise typer.BadParameter(f"{patch_id}.{key} expects {param.kind}") from None
+    return patch_id, key, value
+
+
 @app.command()
 def recipe(package: str, enable: list[str] = typer.Option([], "--enable", help="patch id to turn on (repeatable)"),
            disable: list[str] = typer.Option([], "--disable", help="patch id to turn off (repeatable)"),
            set_: list[str] = typer.Option([], "--set", help="adapter setting key=value"),
+           param: list[str] = typer.Option([], "--param", help="patch parameter PATCH.KEY=VALUE (repeatable)"),
            use_alt: Optional[bool] = typer.Option(None, "--use-alt/--no-alt", help="install the alternate build"),
            reset: bool = typer.Option(False, help="start again from the suggested recipe"),
            as_is: Optional[bool] = typer.Option(None, "--as-is/--patch", help="install unchanged (already patched)"),
@@ -579,6 +606,10 @@ def recipe(package: str, enable: list[str] = typer.Option([], "--enable", help="
     for kv in set_:
         k, _, v = kv.partition("=")
         r.patches[f"adapter.{k}"] = {"value": float(v) if "." in v else int(v)}
+    for assignment in param:
+        patch_id, key, value = _patch_param(assignment)
+        r.patches.setdefault(patch_id, {})[key] = value
+        r.reasons[patch_id] = "Enabled by user."
     if use_alt is not None:
         r.use_alt = use_alt
     if as_is is not None:
@@ -588,7 +619,7 @@ def recipe(package: str, enable: list[str] = typer.Option([], "--enable", help="
     if exe:
         pipeline.set_exe(pkg, exe)
         r = library.recipe_from_dict(library.game(pkg)["recipe"])
-    r.source = "user" if (enable or disable or set_ or use_alt is not None or as_is is not None) else r.source
+    r.source = "user" if (enable or disable or set_ or param or use_alt is not None or as_is is not None) else r.source
     pipeline.set_recipe(pkg, r)
     show(pkg)
 

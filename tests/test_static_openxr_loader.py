@@ -161,6 +161,72 @@ def test_composed_khronos_paths(tmp_path, embedded):
     assert "/sd" + "card/fp/" + "1" + "/active_runtime.json" == sx.COMPOSED_MANIFEST
 
 
+def test_newer_composed_khronos_paths(tmp_path):
+    """Newer loaders split /vendor/etc + openxr/ instead of /vendor + /etc/openxr/."""
+    from frameport.analysis import elf
+
+    cc = shutil.which("cc")
+    if not cc:
+        pytest.skip("needs host C compiler")
+    src = tmp_path / "composed_new.c"
+    strings = list(sx.ETC_PARTITIONS) + [sx.RELATIVE_SUBDIR, "/active_runtime.json",
+                                        "/active_runtime.aarch64.json"]
+    strings += list(sx.BROKERS) + [sx.IMPLICIT_LAYERS, "RuntimeManifestFile",
+                                  "xrNegotiateLoaderRuntimeInterface"]
+    src.write_text("const char *strings[] = {" + ",".join(json.dumps(s) for s in strings) + "};")
+    out = tmp_path / "composed_new.so"
+    subprocess.run([cc, "-shared", "-fPIC", str(src), "-o", str(out)], check=True)
+    buf = bytearray(out.read_bytes())
+    struct.pack_into("<H", buf, 18, 183)
+    data = bytes(buf)
+    assert sx.composed(data) and sx.detected("libengine.so", data)
+    fixed, count = sx.rewrite(data)
+    assert count == 9 and len(fixed) == len(data)
+    assert sx.redirected(fixed) and sx.rewrite(fixed) == (fixed, 0)
+    expected = data
+    for old, new in ([(p, "/sdcard") for p in sx.ETC_PARTITIONS]
+                     + [(sx.RELATIVE_SUBDIR, "fp/")]
+                     + [(p, p.replace("org.khronos", "org.fp_null")) for p in sx.BROKERS]
+                     + [(sx.IMPLICIT_LAYERS, sx.NO_IMPLICIT_LAYERS)]):
+        expected, _ = elf.replace_rodata_string(expected, old, new)
+    assert fixed == expected
+    assert "/sdcard" + "/" + "fp/" + "1" + "/active_runtime.json" == sx.COMPOSED_MANIFEST
+
+
+def test_prefixed_composed_khronos_paths(tmp_path):
+    """Some Google loaders pool /etc/openxr/ behind a one-byte marker."""
+    from frameport.analysis import elf
+
+    cc = shutil.which("cc")
+    if not cc:
+        pytest.skip("needs host C compiler")
+    src = tmp_path / "composed_prefixed.c"
+    strings = list(sx.PARTITIONS) + [sx.PREFIXED_SUBDIR, "/active_runtime.json",
+                                    "/active_runtime.aarch64.json"]
+    strings += list(sx.BROKERS) + [sx.IMPLICIT_LAYERS, "RuntimeManifestFile",
+                                  "xrNegotiateLoaderRuntimeInterface"]
+    # C literals with octal escapes: the marker is a control byte, and json's \u0018 isn't valid C
+    def literal(s):
+        return '"' + "".join(c if " " <= c <= "~" and c not in '"\\' else f"\\{ord(c):03o}" for c in s) + '"'
+    src.write_text("const char *strings[] = {" + ",".join(literal(s) for s in strings) + "};")
+    out = tmp_path / "composed_prefixed.so"
+    subprocess.run([cc, "-shared", "-fPIC", str(src), "-o", str(out)], check=True)
+    buf = bytearray(out.read_bytes())
+    struct.pack_into("<H", buf, 18, 183)
+    data = bytes(buf)
+    assert sx.composed(data) and sx.detected("libengine.so", data)
+    fixed, count = sx.rewrite(data)
+    assert count == 9 and len(fixed) == len(data)
+    assert sx.redirected(fixed) and sx.rewrite(fixed) == (fixed, 0)
+    expected = data
+    for old, new in ([(p, "/sd") for p in sx.PARTITIONS]
+                     + [(sx.PREFIXED_SUBDIR, "\x18card/fp/")]
+                     + [(p, p.replace("org.khronos", "org.fp_null")) for p in sx.BROKERS]
+                     + [(sx.IMPLICIT_LAYERS, sx.NO_IMPLICIT_LAYERS)]):
+        expected, _ = elf.replace_rodata_string(expected, old, new)
+    assert fixed == expected
+
+
 def test_game_loader_skips_implicit_layers(tmp_path):
     # GitHub #254: the game's loader and FrameBridge's inner loader both loaded Valve's implicit layer; its two
     # chains called each other until the stack ran out. Only the inner loader may see implicit layers.

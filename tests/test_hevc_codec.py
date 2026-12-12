@@ -184,8 +184,10 @@ def test_codec_list_matches_the_plugin_table():
         assert f'"{name}"' in source and f'"{mime}"' in source
     assert "4096,2304}" in source  # the plugin's own VP9 limit (larger VP9 decodes in software)
     build = (ROOT / "native/hevc/build.py").read_text()
-    for decoder in ("h264_v4l2m2m", "hevc_v4l2m2m", "vp9_v4l2m2m"):
+    for decoder in ("h264_v4l2m2m", "hevc_v4l2m2m"):
         assert f'"{decoder}"' in source and decoder in build
+    # VP9 never opens Iris (reopening an Iris VP9 session faulted the kernel): the plugin names no hardware decoder
+    assert '"vp9_v4l2m2m"' not in source and '"video/x-vnd.on2.vp9",nullptr,"vp9"' in source
     assert (ROOT / "artifacts/hevc/media_codecs_frameport.xml").read_bytes() == (
         ROOT / "native/hevc/media_codecs_frameport.xml").read_bytes()
 

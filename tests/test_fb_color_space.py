@@ -93,6 +93,14 @@ def test_color_space_hooks():
     assert 'name ? color_space_emulation(name) : NULL' in source
 
 
+def test_render_model_dependency_is_forwarded():
+    source = (ROOT / "native/adapter/frame_adapter.c").read_text()
+    assert 'render_model |= !strcmp(names[i], "XR_EXT_render_model")' in source
+    assert 'uuid_offered |= !strcmp(available[i].extensionName, "XR_EXT_uuid")' in source
+    assert 'names[kept++] = "XR_EXT_uuid"' in source
+    assert 'added XR_EXT_uuid (required by XR_EXT_render_model)' in source
+
+
 def test_extension_enumeration_host(tmp_path):
     """Compile the actual adapter enumeration hook against a runtime with/without the extension."""
     cc = shutil.which("cc") or shutil.which("clang")
@@ -110,14 +118,24 @@ def test_extension_enumeration_host(tmp_path):
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-static int native_color, fail;
+static int native_color, native_surface, native_thread, fail;
 static XrResult runtime_enum(const char *layer, uint32_t cap, uint32_t *count, XrExtensionProperties *out) {
     if (layer) return XR_ERROR_API_LAYER_NOT_PRESENT;
     if (fail) return XR_ERROR_RUNTIME_FAILURE;
-    *count = native_color;
+    *count = native_color + native_surface + native_thread;
     if (cap && native_color) {
         strcpy(out[0].extensionName, XR_FB_COLOR_SPACE_EXTENSION_NAME);
         out[0].extensionVersion = 42;
+    }
+    if (cap && native_surface) {
+        unsigned index = native_color;
+        strcpy(out[index].extensionName, "XR_KHR_android_surface_swapchain");
+        out[index].extensionVersion = 77;
+    }
+    if (cap && native_thread) {
+        unsigned index = native_color + native_surface;
+        strcpy(out[index].extensionName, "XR_KHR_android_thread_settings");
+        out[index].extensionVersion = 9;
     }
     return XR_SUCCESS;
 }
@@ -129,25 +147,37 @@ static int hide_fb_foveation, foveation_fix, hide_space_warp, scene_emul, passth
 static int space_warp_emul, sw_runtime_has_extension;
 static int controller_models, render_models_available;
 static int fb_color_space = 1;  // the setting is off by default; on here
+static int surface_emul = 1;
 #define SCENE_EXTENSION_COUNT 1
 static const char *scene_extensions[] = {"XR_FAKE_scene"};
 static int fb_is_foveation_extension(const char *name) { (void)name; return 0; }
 """ + hook + r"""
 int main(void) {
     uint32_t count;
-    XrExtensionProperties out[2] = {{XR_TYPE_EXTENSION_PROPERTIES}, {XR_TYPE_EXTENSION_PROPERTIES}};
-    assert(xrEnumerateInstanceExtensionProperties(0, 0, &count, 0) == XR_SUCCESS && count == 1);
-    assert(xrEnumerateInstanceExtensionProperties(0, 1, &count, out) == XR_SUCCESS && count == 1);
+    XrExtensionProperties out[4] = {{XR_TYPE_EXTENSION_PROPERTIES}, {XR_TYPE_EXTENSION_PROPERTIES},
+                                    {XR_TYPE_EXTENSION_PROPERTIES}, {XR_TYPE_EXTENSION_PROPERTIES}};
+    // FrameBridge always adds XR_KHR_android_thread_settings when the runtime lacks it (before the surface entry)
+    assert(xrEnumerateInstanceExtensionProperties(0, 0, &count, 0) == XR_SUCCESS && count == 3);
+    assert(xrEnumerateInstanceExtensionProperties(0, 3, &count, out) == XR_SUCCESS && count == 3);
     assert(!strcmp(out[0].extensionName, XR_FB_COLOR_SPACE_EXTENSION_NAME) && out[0].extensionVersion == 3);
+    assert(!strcmp(out[1].extensionName, "XR_KHR_android_thread_settings") && out[1].extensionVersion == 6);
+    assert(!strcmp(out[2].extensionName, "XR_KHR_android_surface_swapchain"));
+    assert(out[2].extensionVersion == 4);
     assert(xrEnumerateInstanceExtensionProperties(0, 1, &count, 0) == XR_ERROR_VALIDATION_FAILURE);
     assert(xrEnumerateInstanceExtensionProperties(0, 0, 0, 0) == XR_ERROR_VALIDATION_FAILURE);
     assert(xrEnumerateInstanceExtensionProperties("layer", 0, &count, 0) == XR_ERROR_API_LAYER_NOT_PRESENT);
     passthrough_emul = 1;
-    assert(xrEnumerateInstanceExtensionProperties(0, 1, &count, out) == XR_ERROR_SIZE_INSUFFICIENT && count == 2);
+    assert(xrEnumerateInstanceExtensionProperties(0, 3, &count, out) == XR_ERROR_SIZE_INSUFFICIENT && count == 4);
     passthrough_emul = 0;
     native_color = 1;
-    assert(xrEnumerateInstanceExtensionProperties(0, 2, &count, out) == XR_SUCCESS && count == 1);
+    assert(xrEnumerateInstanceExtensionProperties(0, 3, &count, out) == XR_SUCCESS && count == 3);
     assert(out[0].extensionVersion == 42);
+    native_surface = 1;
+    assert(xrEnumerateInstanceExtensionProperties(0, 3, &count, out) == XR_SUCCESS && count == 3);
+    assert(out[1].extensionVersion == 77);  // real runtime extension is preserved, not duplicated
+    native_thread = 1;
+    assert(xrEnumerateInstanceExtensionProperties(0, 3, &count, out) == XR_SUCCESS && count == 3);
+    assert(!strcmp(out[2].extensionName, "XR_KHR_android_thread_settings") && out[2].extensionVersion == 9);
     fail = 1;
     assert(xrEnumerateInstanceExtensionProperties(0, 0, &count, 0) == XR_ERROR_RUNTIME_FAILURE);
     return 0;

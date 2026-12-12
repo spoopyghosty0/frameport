@@ -13,10 +13,16 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.request
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ARTIFACTS = HERE.parents[1] / "artifacts/hevc"
+# build.py --experimental-8k: an optional build, never FramePort's default codec (see README "Experimental 8K").
+EXPERIMENTAL_ARTIFACTS = HERE.parents[1] / "artifacts/hevc-8k-experimental"
+DAV1D_VERSION = "1.5.1"
+DAV1D_SHA = "401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21"
+REVISION = 19
 FFMPEG_SHA = "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1"
 RUNTIME_SHA = "456e912c75cd389abcf6a63bc80e2a53bdc334371d00b200c93680388ae955e2"
 NDK_REVISION = "27.2.12479018"
@@ -118,6 +124,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ndk", type=Path, required=True)
     parser.add_argument("--lepton-root", type=Path, required=True)
+    parser.add_argument("--experimental-8k", action="store_true",
+                        help="optional build: software AV1 (dav1d) and VP9 listed up to 8K, written to "
+                             "artifacts/hevc-8k-experimental; never installed by FramePort")
     args = parser.parse_args()
     ndk_root = args.ndk.resolve()
     if not any(line.strip() == f"Pkg.Revision = {NDK_REVISION}"
@@ -132,12 +141,75 @@ def main():
         if any(c.isspace() for c in str(links)):
             parser.error(f"temp dir {links} has spaces: set TMPDIR to a folder without spaces")
         build(parser, space_free(links, "repo", HERE.parents[1]), space_free(links, "ndk", ndk_root),
-              space_free(links, "rootfs", runtime))
+              space_free(links, "rootfs", runtime), args.experimental_8k)
 
 
-def build(parser, repo: Path, ndk_root: Path, runtime: Path):
+def add_v4l2_av1(source: Path) -> None:
+    """FFmpeg 7.1 has no V4L2 (stateful) AV1 decoder. Iris on the Frame lists one ("AV01", AV1 OBU stream), so add
+    the wrapper the way FFmpeg defines VP9's: a format-table entry, the M2MDEC instance, its registration and its
+    configure dependency. Input is the OBU stream Android passes (no extradata: sequence headers come in-band)."""
+    edits = {
+        "libavcodec/v4l2_fmt.c": ("    { AV_FMT(NONE),        AV_CODEC(VP9),         V4L2_FMT(VP9) },\n#endif\n",
+                                  "    { AV_FMT(NONE),        AV_CODEC(VP9),         V4L2_FMT(VP9) },\n#endif\n"
+                                  "#ifndef V4L2_PIX_FMT_AV1\n#define V4L2_PIX_FMT_AV1 v4l2_fourcc('A', 'V', '0', '1')\n"
+                                  "#endif\n    { AV_FMT(NONE),        AV_CODEC(AV1),         V4L2_FMT(AV1) },\n"),
+        "libavcodec/v4l2_m2m_dec.c": ('M2MDEC(vp9, "VP9", AV_CODEC_ID_VP9, "vp9_superframe_split");\n',
+                                      'M2MDEC(vp9, "VP9", AV_CODEC_ID_VP9, "vp9_superframe_split");\n'
+                                      'M2MDEC(av1, "AV1", AV_CODEC_ID_AV1, NULL);\n'),
+        "libavcodec/allcodecs.c": ("extern const FFCodec ff_vp9_v4l2m2m_decoder;\n",
+                                   "extern const FFCodec ff_vp9_v4l2m2m_decoder;\n"
+                                   "extern const FFCodec ff_av1_v4l2m2m_decoder;\n"),
+        "configure": ('vp9_v4l2m2m_decoder_deps="v4l2_m2m vp9_v4l2_m2m"\n',
+                      'vp9_v4l2m2m_decoder_deps="v4l2_m2m vp9_v4l2_m2m"\nav1_v4l2m2m_decoder_deps="v4l2_m2m"\n'),
+    }
+    for name, (old, new) in edits.items():
+        path = source / name
+        text = path.read_text()
+        if text.count(old) != 1:
+            raise RuntimeError(f"unexpected FFmpeg source: {name}")
+        path.write_text(text.replace(old, new))
+
+
+def build_dav1d(cache: Path, ndk: Path, env: dict, prefix_maps: list) -> Path:
+    """Static libdav1d for android arm64 (experimental 8K build only); returns its install prefix."""
+    archive = cache / f"dav1d-{DAV1D_VERSION}.tar.xz"
+    if not archive.exists():
+        urllib.request.urlretrieve(
+            f"https://downloads.videolan.org/pub/videolan/dav1d/{DAV1D_VERSION}/dav1d-{DAV1D_VERSION}.tar.xz", archive)
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != DAV1D_SHA:
+        raise RuntimeError("dav1d source checksum mismatch")
+    source, build_dir, install = cache / f"dav1d-{DAV1D_VERSION}", cache / "dav1d-build", cache / "dav1d-install"
+    for old in (source, build_dir, install):
+        if old.exists():
+            shutil.rmtree(old)
+    with tarfile.open(archive) as tar:
+        tar.extractall(cache, filter="data")
+    flags = ", ".join(repr(flag) for flag in prefix_maps)
+    cross = cache / "dav1d-android-arm64.ini"
+    cross.write_text(f"""[binaries]
+c = '{ndk / "bin/aarch64-linux-android30-clang"}'
+ar = '{ndk / "bin/llvm-ar"}'
+strip = '{ndk / "bin/llvm-strip"}'
+
+[built-in options]
+c_args = [{flags}]
+
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+""")
+    run(["meson", "setup", build_dir, source, "--cross-file", cross, f"--prefix={install}", "--libdir=lib",
+         "--buildtype=release", "--default-library=static", "-Denable_tools=false", "-Denable_tests=false",
+         "-Denable_examples=false", "-Dlogging=false"], env=env)
+    run(["ninja", "-C", build_dir, "install"], env=env)
+    return install
+
+
+def build(parser, repo: Path, ndk_root: Path, runtime: Path, experimental_8k: bool = False):
     here = repo / HERE.relative_to(HERE.parents[1])
-    artifacts = repo / ARTIFACTS.relative_to(HERE.parents[1])
+    artifacts = repo / (EXPERIMENTAL_ARTIFACTS if experimental_8k else ARTIFACTS).relative_to(HERE.parents[1])
     ndk = ndk_root / "toolchains/llvm/prebuilt/linux-x86_64"
     if hashlib.sha256((runtime / "vendor/lib64/libstagefright_softomx.so").read_bytes()).hexdigest() != RUNTIME_SHA:
         parser.error("unverified SoftOMX ABI; validate and update the fingerprint before rebuilding")
@@ -191,6 +263,8 @@ def build(parser, repo: Path, ndk_root: Path, runtime: Path):
         '    { "frameport_flush_error", "Last drained-session restart error",\n'
         '        OFFSET(frameport_flush_error), AV_OPT_TYPE_INT, {.i64 = 0}, INT_MIN, 0,\n'
         '        FLAGS | AV_OPT_FLAG_READONLY },\n' + option_end))
+    if experimental_8k:
+        add_v4l2_av1(source)
     context_source = source / "libavcodec/v4l2_context.c"
     context_source.write_text(skip_empty_pictures(context_source.read_text()))
     buffers_source = source / "libavcodec/v4l2_buffers.c"
@@ -200,6 +274,12 @@ def build(parser, repo: Path, ndk_root: Path, runtime: Path):
                    f"-ffile-prefix-map={runtime}=lepton-rootfs",
                    # clang otherwise resolves its own path (through the link) and embeds its real include dir
                    "-no-canonical-prefixes"]
+    dav1d = build_dav1d(cache, ndk, env, prefix_maps) if experimental_8k else None
+    if dav1d:
+        # FFmpeg finds the static dav1d through pkg-config only
+        env["PKG_CONFIG_LIBDIR"] = str(dav1d / "lib/pkgconfig")
+    av1 = ["--enable-libdav1d", "--pkg-config=pkg-config", "--pkg-config-flags=--static",
+           "--enable-decoder=libdav1d,av1_v4l2m2m", "--enable-parser=av1"] if dav1d else []
     run([
         source / "configure", f"--prefix={install}", "--target-os=android", "--arch=aarch64",
         "--enable-cross-compile", "--cc=aarch64-linux-android30-clang", "--cxx=aarch64-linux-android30-clang++",
@@ -212,14 +292,15 @@ def build(parser, repo: Path, ndk_root: Path, runtime: Path):
         "--enable-parser=hevc,h264,vp9", "--enable-bsf=hevc_mp4toannexb,h264_mp4toannexb,vp9_superframe_split",
         "--enable-demuxer=mov,matroska", "--enable-protocol=file", "--enable-avcodec", "--enable-avformat",
         "--enable-avutil", "--disable-avdevice", "--disable-avfilter", "--disable-swscale",
-        "--disable-swresample", "--disable-postproc",
+        "--disable-swresample", "--disable-postproc", *av1,
     ], cwd=source, env=env)
     # FFmpeg embeds its configure command as a runtime diagnostic string.
     # Prefix-map flags cannot rewrite string literals, so normalize that
     # generated string too, retaining the options without host paths.
     config = source / "config.h"
     text = config.read_text()
-    for path, replacement in ((ndk_root, "android-ndk-r27c"), (runtime, "lepton-rootfs"), (repo, ".")):
+    for path, replacement in ((ndk_root, "android-ndk-r27c"), (runtime, "lepton-rootfs"), (repo, "."),
+                              *(((dav1d, "dav1d"),) if dav1d else ())):
         text = text.replace(str(path), replacement)
     config.write_text(text)
     run(["make", f"-j{os.cpu_count() or 4}"], cwd=source, env=env)
@@ -236,25 +317,35 @@ def build(parser, repo: Path, ndk_root: Path, runtime: Path):
         *prefix_maps,
         "-fno-rtti", "-fno-exceptions", "-nostdlib++", "-nostdinc++", "-Wall", "-Wextra", "-Werror",
         "-D_LIBCPP_VERBOSE_ABORT(...)=__builtin_abort()",
-        "-Wno-unused-private-field", "-isystem", cpp, "-I", here / "platform",
+        "-Wno-unused-private-field", *(["-DFRAMEPORT_EXPERIMENTAL_8K"] if dav1d else []),
+        "-isystem", cpp, "-I", here / "platform",
         "-I", here / "platform/media/openmax", "-I", install / "include", here / "frameport_hevc.cpp",
-        "-L", install / "lib", "-lavcodec", "-lavutil", "-L", runtime / "vendor/lib64",
+        "-L", install / "lib", "-lavcodec", "-lavutil", *(["-L", dav1d / "lib", "-ldav1d"] if dav1d else []),
+        "-L", runtime / "vendor/lib64",
         "-L", runtime / "system/lib64", "-lstagefright_softomx", "-lstagefright_foundation", "-lutils",
         "-llog", "-lnativewindow", "-lyuv", "-lvulkan", "-l:libc++.so", "-lm", "-ldl", "-Wl,--no-undefined",
         "-Wl,-z,max-page-size=16384",
         "-Wl,-soname,libstagefrighthw.so", "-o", artifacts / "libstagefrighthw.so",
     ], env=env)
-    for name in ("podman.py", "media_codecs_frameport.xml"):
-        shutil.copyfile(here / name, artifacts / (name + ".txt" if name == "podman.py" else name))
-    shutil.copyfile(source / "COPYING.LGPLv2.1", artifacts / "COPYING.FFmpeg")
+    shutil.copyfile(here / "podman.py", artifacts / "podman.py.txt")
+    # the runtime mounts the file by this name; the 8K test build lists VP9 and AV1 up to 8K
+    shutil.copyfile(here / ("media_codecs_frameport_8k.xml" if dav1d else "media_codecs_frameport.xml"),
+                    artifacts / "media_codecs_frameport.xml")
+    # Android drops every codec list include after a malformed one, and apps then get no codec list at all
+    ElementTree.parse(artifacts / "media_codecs_frameport.xml")
+    licenses = (source / "COPYING.LGPLv2.1").read_text()
+    if dav1d:
+        licenses += "\n\n==== dav1d (BSD 2-Clause) ====\n\n" + (cache / f"dav1d-{DAV1D_VERSION}/COPYING").read_text()
+    (artifacts / "COPYING.FFmpeg").write_text(licenses)
     files = {}
     for name in ("libstagefrighthw.so", "podman.py", "media_codecs_frameport.xml", "COPYING.FFmpeg"):
         path = artifacts / (name + ".txt" if name == "podman.py" else name)
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
     # bump the revision with every change: a Frame keeps an installed codec of the same or a newer revision
-    manifest = {"revision": 11, "runtime_sha256": RUNTIME_SHA, "files": files,
-                "codecs": ["video/hevc", "video/avc", "video/x-vnd.on2.vp9"],
-                "build": {"ndk_revision": NDK_REVISION, "ffmpeg_source_sha256": FFMPEG_SHA}}
+    manifest = {"revision": REVISION, "runtime_sha256": RUNTIME_SHA, "files": files,
+                "codecs": ["video/hevc", "video/avc", "video/x-vnd.on2.vp9", *(["video/av01"] if dav1d else [])],
+                "build": {"ndk_revision": NDK_REVISION, "ffmpeg_source_sha256": FFMPEG_SHA,
+                          **({"dav1d_source_sha256": DAV1D_SHA, "experimental": "8k"} if dav1d else {})}}
     (artifacts / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 

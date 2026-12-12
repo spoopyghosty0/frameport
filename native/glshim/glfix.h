@@ -7,6 +7,9 @@
 //   precision. BlazeRush's particle vertex shaders (markers "in uvec2 inBoneIndices;", "uniform InstanceData",
 //   "void main()") computed with large encoded values at mediump and drew big coloured streaks and flashes on the
 //   Frame's GPU (Klownicle's guide, GitHub #57).
+// external-OES bias: Qualcomm accepts texture(samplerExternalOES, uv, bias), but the GLES extension only defines the
+//   two-argument overload and Mesa rejects the shader. The helper below removes the bias only when the first argument
+//   names a samplerExternalOES declared by that shader; ordinary 2D/cube texture calls are untouched.
 // gl_int_attribs: the attribute type helpers for the integer vertex-attribute fix in glshim.c.
 #pragma once
 #include <stdlib.h>
@@ -79,6 +82,92 @@ static inline char *glfix_promote_highp(const char *src, int *count) {
         return NULL;
     }
     if (count) *count = n;
+    return out;
+}
+
+#define GLFIX_EXTERNAL_SAMPLERS 16
+#define GLFIX_EXTERNAL_NAME 96
+
+static inline int glfix_external_name(const char names[][GLFIX_EXTERNAL_NAME], int count,
+                                      const char *start, const char *end) {
+    while (start < end && (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n')) ++start;
+    while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) --end;
+    size_t n = (size_t)(end - start);
+    for (int i = 0; i < count; ++i)
+        if (strlen(names[i]) == n && !memcmp(names[i], start, n)) return 1;
+    return 0;
+}
+
+// A copy of src with the unsupported bias argument removed from external-OES texture calls, or NULL when unchanged.
+// This intentionally handles generated GLSL's simple `samplerExternalOES identifier;` declarations. If an unfamiliar
+// declaration or call shape appears, it is left alone instead of risking another sampler's semantics.
+static inline char *glfix_external_oes_bias(const char *src, int *count) {
+    if (count) *count = 0;
+    if (!src || !strstr(src, "samplerExternalOES")) return NULL;
+    char names[GLFIX_EXTERNAL_SAMPLERS][GLFIX_EXTERNAL_NAME] = {{0}};
+    int nnames = 0;
+    const char *p = src;
+    const size_t type_len = sizeof("samplerExternalOES") - 1;
+    while (nnames < GLFIX_EXTERNAL_SAMPLERS && (p = strstr(p, "samplerExternalOES"))) {
+        if ((p == src || !glfix_ident(p[-1])) && !glfix_ident(p[type_len])) {
+            const char *n = p + type_len;
+            while (*n == ' ' || *n == '\t' || *n == '\r' || *n == '\n') ++n;
+            const char *e = n;
+            while (glfix_ident(*e)) ++e;
+            size_t name_len = (size_t)(e - n);
+            if (name_len && name_len < GLFIX_EXTERNAL_NAME) {
+                memcpy(names[nnames], n, name_len);
+                names[nnames++][name_len] = 0;
+            }
+        }
+        p += type_len;
+    }
+    if (!nnames) return NULL;
+
+    size_t len = strlen(src);
+    char *out = malloc(len + 1);
+    if (!out) return NULL;
+    size_t read = 0, write = 0;
+    int fixed = 0;
+    while (read < len) {
+        if (read + 7 <= len && !memcmp(src + read, "texture", 7) &&
+            (read == 0 || !glfix_ident(src[read - 1])) && (read + 7 == len || !glfix_ident(src[read + 7]))) {
+            size_t open = read + 7;
+            while (open < len && (src[open] == ' ' || src[open] == '\t' || src[open] == '\r' || src[open] == '\n'))
+                ++open;
+            if (open < len && src[open] == '(') {
+                int depth = 1;
+                size_t comma1 = 0, comma2 = 0, close = 0;
+                for (size_t i = open + 1; i < len; ++i) {
+                    char c = src[i];
+                    if (c == '(' || c == '[' || c == '{') ++depth;
+                    else if (c == ')' || c == ']' || c == '}') {
+                        --depth;
+                        if (!depth) { close = i; break; }
+                    } else if (c == ',' && depth == 1) {
+                        if (!comma1) comma1 = i;
+                        else if (!comma2) comma2 = i;
+                    }
+                }
+                if (comma1 && comma2 && close &&
+                    glfix_external_name(names, nnames, src + open + 1, src + comma1)) {
+                    size_t keep = comma2 - read;
+                    memcpy(out + write, src + read, keep);
+                    write += keep;
+                    read = close;  // keep the closing parenthesis, drop only `, bias`
+                    ++fixed;
+                    continue;
+                }
+            }
+        }
+        out[write++] = src[read++];
+    }
+    out[write] = 0;
+    if (!fixed) {
+        free(out);
+        return NULL;
+    }
+    if (count) *count = fixed;
     return out;
 }
 

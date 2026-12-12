@@ -140,27 +140,54 @@ class Dex:
             base = self.classes_off + 32 * c
             if self.type_name(struct.unpack_from("<I", self.data, base)[0]) != cls:
                 continue
-            class_data = struct.unpack_from("<I", self.data, base + 24)[0]
-            if not class_data:
-                continue
-            pos = class_data
-            sf, pos = _uleb(self.data, pos)
-            inf, pos = _uleb(self.data, pos)
-            dm, pos = _uleb(self.data, pos)
-            vm, pos = _uleb(self.data, pos)
-            for _ in range(sf + inf):
-                _, pos = _uleb(self.data, pos)
-                _, pos = _uleb(self.data, pos)
-            for count in (dm, vm):
-                idx = 0
-                for _ in range(count):
-                    diff, pos = _uleb(self.data, pos)
-                    _, pos = _uleb(self.data, pos)
-                    code, pos = _uleb(self.data, pos)
-                    idx += diff
-                    if code:
-                        out.append((idx, code))
+            out += self._def_methods(base)
         return out
+
+    def all_methods(self):
+        """(class name, method index, code item offset) of every method with code, in one pass over the classes."""
+        for c in range(self.classes_n):
+            base = self.classes_off + 32 * c
+            methods = self._def_methods(base)
+            if methods:
+                cls = self.type_name(struct.unpack_from("<I", self.data, base)[0])
+                for idx, code in methods:
+                    yield cls, idx, code
+
+    def code_bytes(self, code_off: int) -> bytes:
+        """The raw instructions of a code item (for a cheap byte search before decoding)."""
+        count = struct.unpack_from("<I", self.data, code_off + 12)[0]
+        return bytes(self.data[code_off + 16:code_off + 16 + 2 * count])
+
+    def _def_methods(self, base: int) -> list[tuple[int, int]]:
+        out: list[tuple[int, int]] = []
+        class_data = struct.unpack_from("<I", self.data, base + 24)[0]
+        if not class_data:
+            return out
+        pos = class_data
+        sf, pos = _uleb(self.data, pos)
+        inf, pos = _uleb(self.data, pos)
+        dm, pos = _uleb(self.data, pos)
+        vm, pos = _uleb(self.data, pos)
+        for _ in range(sf + inf):
+            _, pos = _uleb(self.data, pos)
+            _, pos = _uleb(self.data, pos)
+        for count in (dm, vm):
+            idx = 0
+            for _ in range(count):
+                diff, pos = _uleb(self.data, pos)
+                _, pos = _uleb(self.data, pos)
+                code, pos = _uleb(self.data, pos)
+                idx += diff
+                if code:
+                    out.append((idx, code))
+        return out
+
+    def field_index(self, field: tuple[str, str, str]) -> int | None:
+        """Index of field (class, type, name), or None."""
+        for i in range(self.fields_n):
+            if self.field(i) == field:
+                return i
+        return None
 
     def nop_calls(self, code_off: int, targets: set[int]) -> int:
         """Replace invoke-virtual(/range) calls of any method index in `targets` inside one code item with nops."""

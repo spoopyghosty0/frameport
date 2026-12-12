@@ -26,6 +26,7 @@ PC VR (Oculus Rift) games packed for the Frame (id "rift.<slug>"), run by Proton
 import base64
 import contextlib
 import errno
+import filecmp
 import glob
 import hashlib
 import json
@@ -40,6 +41,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 import zlib
@@ -50,7 +52,7 @@ try:
 except ImportError:  # Windows: pc_revive loads this file for its VDF code only (GitHub #131)
     fcntl = None
 
-AGENT_VERSION = 129
+AGENT_VERSION = 138
 HOME = os.path.expanduser("~")
 STEAM = os.path.join(HOME, ".local/share/Steam")
 ANCHORS = os.path.join(HOME, "Applications/quest-frame")
@@ -117,14 +119,32 @@ POINTER_PIPE = "/dev/input/wl_pointer_events"
 # (YouTube) only leave their 2D panel for VR when the system has oculus.software.vr.app.hybrid. The launcher exports
 # FRAMEPORT_FEATURES (the patch's env) and puts the Podman wrapper on PATH; the wrapper mounts a permissions file that
 # declares them (Android reads /system/etc/permissions at every container start).
-FEATURES_LINE = ('[[ -z "${FRAMEPORT_FEATURES:-}" || ! -x "$HOME/.local/share/frameport/agent/bin/podman" ]] || '
+# The same line puts the wrapper on PATH for device.keep_keystore (KEYSTORE_ENV, agent v137).
+FEATURES_LINE = ('[[ -z "${FRAMEPORT_FEATURES:-}${FRAMEPORT_KEEP_KEYSTORE:-}" || '
+                 '! -x "$HOME/.local/share/frameport/agent/bin/podman" ]] || '
                  'export PATH="$HOME/.local/share/frameport/agent/bin:$PATH"')
-# a development build's line (also for FRAMEPORT_OFFLINE, when device.offline used --network=none: Lepton's adb install
-# goes through the container's network, so that never started a game)
-OLD_FEATURES_LINES = ('[[ -z "${FRAMEPORT_FEATURES:-}${FRAMEPORT_OFFLINE:-}" || '
+# agent <= 136's line, and a development build's line (also for FRAMEPORT_OFFLINE, when device.offline used
+# --network=none: Lepton's adb install goes through the container's network, so that never started a game)
+OLD_FEATURES_LINES = ('[[ -z "${FRAMEPORT_FEATURES:-}" || ! -x "$HOME/.local/share/frameport/agent/bin/podman" ]] || '
+                      'export PATH="$HOME/.local/share/frameport/agent/bin:$PATH"',
+                      '[[ -z "${FRAMEPORT_FEATURES:-}${FRAMEPORT_OFFLINE:-}" || '
                       '! -x "$HOME/.local/share/frameport/agent/bin/podman" ]] || '
                       'export PATH="$HOME/.local/share/frameport/agent/bin:$PATH"',)
 FEATURES_TARGET = "/system/etc/permissions/frameport-features.xml"
+# Keeping an app's Android keystore keys across starts (patch device.keep_keystore, agent v137). Lepton's log says it
+# clears the app's /data overlay (lepton-data/baked) when the APK changes ("Clearing baked app data due to app or depot
+# changed"), but on the Frame (Lepton 3.0.5, 2026-12-07) the overlay's upper dir was gone at every new start, APK
+# changed or not. That takes the keystore's key blobs
+# (/data/misc/keystore/user_0/<uid>_...) with it, while the app's own data (lepton-data/internal) stays. Apps that
+# encrypt a sign-in token with such a key can't read it any more: YouTube VR logged "Failed to load refresh token
+# data" (AEADBadTagException) and showed an endless spinner instead of its feed (2026-12-07). FramePort's Podman
+# wrapper copies the blobs to lepton-data/frameport-keystore whenever it sees them (container start, stop, kill, rm)
+# and puts them back at a container start that finds none. The app's uid comes from its install into Lepton's fresh
+# system image, so it stays the same after an update (a different one: the copies don't match, nothing is restored).
+KEYSTORE_ENV = "FRAMEPORT_KEEP_KEYSTORE"
+KEYSTORE_REL = "baked/data_overlay/misc/keystore/user_0"
+KEYSTORE_COPY = "frameport-keystore"
+KEYSTORE_SUBCOMMANDS = ("run", "stop", "kill", "rm")
 
 
 class AgentError(Exception):
@@ -4175,7 +4195,8 @@ def upgrade_launchers():
             new = set_codec_line(new, wants_hw_video(os.path.dirname(path)))
             new = set_tz_line(new)
             new = set_gamepad_line(new, wants_gamepad(os.path.dirname(path)))
-            new = set_features_line(new, "\nexport FRAMEPORT_FEATURES=" in new)
+            new = set_features_line(new, "\nexport FRAMEPORT_FEATURES=" in new
+                                    or f"\nexport {KEYSTORE_ENV}=1\n" in new)
             new = set_offline_line(new, "\nexport FRAMEPORT_OFFLINE=1\n" in new)
             new = set_locale_line(new)
             pkg = os.path.basename(os.path.dirname(path))
@@ -4469,6 +4490,7 @@ def podman_run_args(args, env, sys_root="/sys", dev_root="/dev"):
     added as a permissions file in the container's /system/etc/permissions (device.hybrid_app)."""
     if args[:1] != ["run"]:
         return args
+    keep_keystore(args, env)
     gamepad = env.get("FRAMEPORT_GAMEPAD") == "1" and env.get("FRAMEPORT_NO_GAMEPAD", "0") in ("", "0")
     features = system_features(env.get("FRAMEPORT_FEATURES", ""))
     if not gamepad and not features:
@@ -4497,6 +4519,81 @@ def podman_run_args(args, env, sys_root="/sys", dev_root="/dev"):
         extra += ["--mount", f"type=bind,source={features_file(features)},destination={FEATURES_TARGET},ro"]
         print(f"FramePort: system features for this container: {', '.join(features)}", file=sys.stderr)
     return [args[0], *extra, *args[1:]] if extra else args
+
+
+def container_name(args):
+    """The --name of a `podman run`, or the container a `podman stop/kill/rm` names (its last argument)."""
+    for i, arg in enumerate(args):
+        if arg == "--name" and i + 1 < len(args):
+            return args[i + 1]
+        if arg.startswith("--name="):
+            return arg.partition("=")[2]
+    return args[-1] if args[:1] != ["run"] and len(args) > 1 else None
+
+
+def keep_keystore(args, env):
+    """device.keep_keystore (KEYSTORE_ENV): for the game's own container, copy its keystore key blobs out of Lepton's
+    /data overlay, or back in when Lepton deleted the overlay (an APK update). Returns what it did, or None. Never
+    raises: a problem here must not stop the container."""
+    try:
+        appid = env.get("SteamAppId", "")
+        data = env.get("STEAM_COMPAT_DATA_PATH", "")
+        if env.get(KEYSTORE_ENV) != "1" or args[:1] not in ([c] for c in KEYSTORE_SUBCOMMANDS):
+            return None
+        if not re.fullmatch(r"[0-9]+", appid) or container_name(args) != f"lepton-steamlaunch-{appid}" \
+                or not data or not os.path.isdir(os.path.join(data, "baked")):
+            return None
+        return sync_keystore(os.path.join(data, KEYSTORE_REL), os.path.join(data, KEYSTORE_COPY),
+                             restore=args[:1] == ["run"])
+    except Exception as exc:  # noqa: BLE001
+        print(f"FramePort keystore: left as it is: {exc}", file=sys.stderr)
+        return None
+
+
+def keystore_blobs(folder):
+    """{name: path} of the key blob files in a keystore user folder (plain files only)."""
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return {}
+    return {n: os.path.join(folder, n) for n in names
+            if re.fullmatch(r"\.?[0-9]+_[A-Za-z0-9_.\-]+", n) and os.path.isfile(os.path.join(folder, n))
+            and not os.path.islink(os.path.join(folder, n))}
+
+
+def sync_keystore(live, copy, restore=False):
+    """Copy the blobs in `live` (the app's keystore folder in Lepton's overlay) to `copy` when there are any ("saved");
+    with restore and none there, put the saved ones back ("restored"). Returns the action or None."""
+    blobs = keystore_blobs(live)
+    if blobs:
+        saved = keystore_blobs(copy)
+        same = set(saved) == set(blobs) and all(filecmp.cmp(blobs[n], saved[n], shallow=False) for n in blobs)
+        if same:
+            return None
+        tmp = f"{copy}.{os.getpid()}.tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp, mode=0o700)
+        for name, path in blobs.items():
+            shutil.copy2(path, os.path.join(tmp, name))
+            os.chmod(os.path.join(tmp, name), 0o600)
+        old = f"{copy}.{os.getpid()}.old"
+        if os.path.isdir(copy):
+            os.replace(copy, old)
+        os.replace(tmp, copy)
+        shutil.rmtree(old, ignore_errors=True)
+        print(f"FramePort keystore: saved {len(blobs)} key file(s)", file=sys.stderr)
+        return "saved"
+    saved = keystore_blobs(copy)
+    if not restore or not saved:
+        return None
+    os.makedirs(live, exist_ok=True)
+    os.chmod(os.path.dirname(live), 0o700)  # /data/misc/keystore, as Android makes it
+    for name, path in saved.items():
+        shutil.copy2(path, os.path.join(live, name))
+        os.chmod(os.path.join(live, name), 0o600)
+    print(f"FramePort keystore: Lepton started this app's data afresh (APK update); restored {len(saved)} key "
+          f"file(s)", file=sys.stderr)
+    return "restored"
 
 
 def gamepad_mounts(env, taken, sys_root="/sys", dev_root="/dev"):
@@ -4651,6 +4748,13 @@ if args[:1] == ["run"]:
     except Exception as exc:  # a gamepad problem must never stop the game's container from starting
         print(f"FramePort: Podman wrapper left the arguments unchanged: {exc}", file=sys.stderr)
         args = sys.argv[1:]
+elif args[:1] in (["stop"], ["kill"], ["rm"]) and env.get("FRAMEPORT_KEEP_KEYSTORE") == "1":
+    try:  # device.keep_keystore: the app's keys while Lepton's overlay still has them
+        sys.path.insert(0, os.path.dirname(HERE))
+        import frameport_agent
+        frameport_agent.keep_keystore(args, env)
+    except Exception as exc:
+        print(f"FramePort: keystore copy skipped: {exc}", file=sys.stderr)
 os.execve(podman, [podman, *args], env)
 '''
 
@@ -6708,6 +6812,7 @@ def configure_install(args, prep, moved):
     hw_video = HW_VIDEO_PATCH in (recipe.get("patches") or [])  # the shared codec (install_video_codec)
     gamepad = GAMEPAD_PATCH in (recipe.get("patches") or [])  # Steam Input's virtual gamepad (PODMAN_WRAPPER)
     features = bool(system_features((args.get("env") or {}).get("FRAMEPORT_FEATURES")))  # device.hybrid_app
+    features = features or str((args.get("env") or {}).get(KEYSTORE_ENV, "")) == "1"  # device.keep_keystore
     if gamepad or features:
         ensure_podman_wrapper()
     extra_folder_cleanup(base, (args.get("env") or {}).get(FOLDER_ENV))  # device.extra_folder taken off or changed
@@ -10333,12 +10438,40 @@ def exit_hook_worker(pkg, appid, parent, devtools=None, pause=None, sleep=time.s
     return rounds
 
 
-FIRST_FRAME_MARKERS = (b"FrameBridge: new layer:", b"FrameBridge: pacing:")
+# YouTube VR (an embedded OpenXR loader) never logs FrameBridge's layer/pacing lines, so Steam's "Resume Game" menu
+# stayed open there (2026-12-07): a created instance starts the window too (frames follow within seconds).
+FIRST_FRAME_MARKERS = (b"FrameBridge: new layer:", b"FrameBridge: pacing:", b"FrameBridge: xrCreateInstance result=0")
 # SteamVR's dashboard UI logs a dashboard opened with the controller's button as "[ToggleDashboard]
 # toggle_dashboard_action" (SteamOS 0.4) or "[ShowDashboardOverlay] {"sReason":"open_dashboard_action"" (0.5.6: the
 # worker closed every press again, AC Nexus 2026-10-23); Steam's own start-up menu comes without either
 # (onShowOverlayRequestFromSteam / frame menu / SetDockLocation)
 USER_DASHBOARD_MARKERS = (b"toggle_dashboard_action", b"open_dashboard_action")
+
+
+# SteamVR's dashboard UI when Steam itself opens its start menu ("Resume Game") over a game that just started.
+# YouTube VR's own log reached launch.log ~18 s late (a chatty app behind Lepton's logcat mirror), after the player
+# had pressed Resume (2026-12-07), so the worker also starts when SteamVR logs the menu.
+STEAM_START_MENU_MARKERS = (b"NoMoreSceneAppTransition bOpenDashboard true", b"ShowGame/ShowOverlay bOpenDashboard true")
+# vrserver.txt is written at once (launch.log trails the app by up to ~18 s through Lepton's logcat mirror): SteamVR
+# logs this when an OpenXR app's session makes it the scene app, i.e. when it starts drawing (YouTube VR 2026-12-07:
+# 23:03:49.8 in vrserver.txt, FrameBridge's markers reached launch.log at 23:04:06).
+SCENE_APP_MARKERS = (b"StartSceneApplicationTransitionFromProcess(",)
+
+
+def dashboard_log_has(log, pos, markers):
+    """(found, new position): whether any of `markers` was logged since `pos` in a SteamVR log
+    (vrwebhelper_systemui.txt, vrserver.txt). A rotated or missing log answers no."""
+    try:
+        with open(log, "rb") as f:
+            f.seek(0, 2)
+            end = f.tell()
+            if pos is None or pos > end:
+                return False, end
+            f.seek(pos)
+            text = f.read()
+            return any(m in text for m in markers), end
+    except OSError:
+        return False, pos
 
 
 def user_opened_dashboard(log, pos):
@@ -10363,8 +10496,9 @@ LOGCAT_EOF = "logcat: Unexpected EOF"
 LOGCAT_FAILURES = (LOGCAT_EOF, "logcat: Logcat read failure")
 LOGCAT_ROW = re.compile(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} +\d+ +\d+ [VDIWEF] ")  # a logcat -v threadtime line
 LEPTON_ROW = re.compile(r"\x1b\[[0-9;]*m\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ")  # Lepton's mirror colours its lines
-LOGCAT_SILENCE = 20.0  # seconds without a logcat line after "Waiting for app" = the mirror isn't working (a running
-# game's container logs all the time: FrameBridge alone every 5 s)
+LOGCAT_SILENCE = 8.0  # seconds without a logcat line after "Waiting for app" = the mirror isn't working (a running
+# game's container logs all the time: FrameBridge alone every 5 s). 20 s held back YouTube VR's first keyboard
+# request (read from launch.log) until 20 s after start; a false start only adds a reader that Lepton's lines stop.
 LOGCAT_BUFFER = "16M"  # the container's log buffer: a chatty game overwrote its own first minutes in the default one
 
 
@@ -10589,6 +10723,186 @@ def theater_settle(holder=None, force=False):
         return "theater mode back on"
 
 
+KEYBOARD_REQUEST = b"fp_keyboard: open"
+
+
+VR_APP_OVERLAY = 2
+KB_EV_CLOSED, KB_EV_CHAR, KB_EV_DONE = 1200, 1201, 1202
+KB_FLAGS = 1 | 4  # KeyboardFlag_Minimal | ShowArrowKeys (no Modal: the pointer still reaches the app)
+# IVROverlay_029 C function table: FindOverlay 0, CreateOverlay 1, GetOverlayErrorNameFromEnum 8,
+# PollNextOverlayEvent 49, ShowKeyboardForOverlay 77, HideKeyboard 79, SetKeyboardTransformAbsolute 80
+OVL_CREATE, OVL_ERRNAME, OVL_POLL, OVL_SHOWKB, OVL_HIDEKB, OVL_KBABS = 1, 8, 49, 77, 79, 80
+SYS_DEVICE_POSES = 11  # IVRSystem GetDeviceToAbsoluteTrackingPose
+KB_DISTANCE, KB_DROP, KB_TILT = 0.8, 0.4, 30.0  # metres in front of / below the eyes, degrees tilted up
+
+
+def keyboard_chars(raw):
+    """The characters of a KeyboardCharInput event (VREvent_t: type, device, age, then cNewInput[8] at byte 12)."""
+    return raw[12:20].split(b"\0")[0].decode("utf-8", "replace")
+
+
+def keyboard_transform(hmd, distance=KB_DISTANCE, drop=KB_DROP, tilt=KB_TILT):
+    """A 3x4 tracking-space matrix (row-major, 12 floats) for the keyboard: centred on where the head faces (its yaw
+    only), `distance` m ahead, `drop` m below the eyes, upright and tilted up by `tilt` degrees towards the eyes."""
+    fx, fz = -hmd[2], -hmd[10]  # forward = the head's -Z axis
+    yaw = math.atan2(-fx, -fz) if abs(fx) + abs(fz) > 1e-6 else 0.0
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    ca, sa = math.cos(-math.radians(tilt)), math.sin(-math.radians(tilt))
+    rot = ((cy, sy * sa, sy * ca), (0.0, ca, -sa), (-sy, cy * sa, cy * ca))  # Ry(yaw) @ Rx(-tilt)
+    pos = (hmd[3] - sy * distance, hmd[7] - drop, hmd[11] - cy * distance)
+    return [v for i in range(3) for v in (*rot[i], pos[i])]
+
+
+def forward_keyboard_chars(text, kb):
+    """Type what SteamVR's keyboard sent into the app through the uinput keyboard (backspace and Enter included)."""
+    kb.type_text(text.replace("\x7f", "\b").replace("\r\n", "\n").replace("\r", "\n"))  # TEXT_KEYS: \b, \n
+
+
+class OverlayKeyboard:
+    """SteamVR's own keyboard, opened for an overlay of FramePort's (`frameport.keyboard`, never shown) so it appears
+    by itself, without the dashboard or the Android window's theater. Its characters go to the app through a uinput
+    keyboard (the Android window has the focus). Everything OpenVR runs on one thread: open() only asks for it.
+    The keyboard lives as long as this process (SteamVR closes it when its overlay's owner exits)."""
+
+    def __init__(self, keyboard_factory=None):
+        self._want = threading.Event()
+        self._factory = keyboard_factory or VirtualKeyboard
+        self._thread = None
+
+    def open(self):
+        self._want.set()
+        self.warm()
+
+    def warm(self):
+        """Connect to SteamVR and create the uinput keyboard ahead of the first text field: doing that on the first
+        request made the keyboard appear ~6 s after the click (the player thought it wasn't coming)."""
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread.start()
+
+    def _setup(self):
+        import ctypes as ct
+        lib = next((p for p in OPENVR_LIBS if os.path.isfile(p)), None)
+        if lib is None:
+            raise RuntimeError("SteamVR isn't installed")
+        vr = ct.CDLL(lib)
+        vr.VR_InitInternal2.restype = ct.c_uint32
+        vr.VR_InitInternal2.argtypes = [ct.POINTER(ct.c_int), ct.c_int, ct.c_char_p]
+        vr.VR_GetGenericInterface.restype = ct.c_void_p
+        vr.VR_GetGenericInterface.argtypes = [ct.c_char_p, ct.POINTER(ct.c_int)]
+        vr.VR_ShutdownInternal.restype = None
+        err = ct.c_int(0)
+        vr.VR_InitInternal2(ct.byref(err), VR_APP_OVERLAY, None)
+        if err.value:
+            raise RuntimeError(f"SteamVR isn't running ({err.value})")
+        self.vr = vr
+        ovl = vr.VR_GetGenericInterface(b"FnTable:IVROverlay_029", ct.byref(err))
+        if not ovl:
+            raise RuntimeError("this SteamVR has no IVROverlay_029")
+        t = (ct.c_void_p * 84).from_address(ovl)
+        sysp = next((s for s in (vr.VR_GetGenericInterface(n, ct.byref(err))
+                                 for n in (b"FnTable:IVRSystem_023", b"FnTable:IVRSystem_022")) if s), None)
+
+        class M34(ct.Structure):
+            _fields_ = [("m", ct.c_float * 12)]
+
+        class Pose(ct.Structure):  # TrackedDevicePose_t
+            _fields_ = [("mat", M34), ("vel", ct.c_float * 3), ("ang", ct.c_float * 3), ("result", ct.c_int),
+                        ("valid", ct.c_bool), ("connected", ct.c_bool)]
+
+        self.ct, self.M34, self.Pose = ct, M34, Pose
+        self.errname = ct.CFUNCTYPE(ct.c_char_p, ct.c_int)(t[OVL_ERRNAME])
+        create = ct.CFUNCTYPE(ct.c_int, ct.c_char_p, ct.c_char_p, ct.POINTER(ct.c_uint64))(t[OVL_CREATE])
+        self.show = ct.CFUNCTYPE(ct.c_int, ct.c_uint64, ct.c_int, ct.c_int, ct.c_uint32, ct.c_char_p, ct.c_uint32,
+                                 ct.c_char_p, ct.c_uint64)(t[OVL_SHOWKB])
+        self.poll = ct.CFUNCTYPE(ct.c_bool, ct.c_uint64, ct.c_void_p, ct.c_uint32)(t[OVL_POLL])
+        self.setabs = ct.CFUNCTYPE(None, ct.c_int, ct.POINTER(M34))(t[OVL_KBABS])
+        self.poses = (ct.CFUNCTYPE(None, ct.c_int, ct.c_float, ct.POINTER(Pose), ct.c_uint32)(
+            (ct.c_void_p * 20).from_address(sysp)[SYS_DEVICE_POSES]) if sysp else None)
+        h = ct.c_uint64(0)
+        e = create(b"frameport.keyboard", b"FramePort typing", ct.byref(h))
+        if e:
+            raise RuntimeError(f"keyboard overlay: {self.errname(e).decode()}")
+        self.handle = h.value
+
+    def _place(self):
+        if self.poses is None:
+            return
+        pose = (self.Pose * 1)()
+        self.poses(1, 0.0, pose, 1)  # standing universe, device 0 = the headset
+        if pose[0].valid:
+            mat = self.M34()
+            mat.m[:] = keyboard_transform(list(pose[0].mat.m))
+            self.setabs(1, self.ct.byref(mat))
+
+    def _run(self):
+        try:
+            self._setup()
+            kb = self._factory()
+        except Exception as exc:  # noqa: BLE001
+            print(f"keyboard: {exc}", flush=True)
+            return
+        buf = self.ct.create_string_buffer(256)
+        shown = 0.0
+        try:
+            while True:
+                if self._want.is_set():
+                    self._want.clear()
+                    if not shown:
+                        self._place()  # before showing: moving a shown keyboard closes it
+                        e = self.show(self.handle, 0, 0, KB_FLAGS, b"", 1024, b"", 0)
+                        if e:
+                            print(f"keyboard: {self.errname(e).decode()}", flush=True)
+                        else:
+                            shown = time.time()
+                            print(f"{time.strftime('%H:%M:%S')} a text field got focus: keyboard shown", flush=True)
+                while self.poll(self.handle, buf, 64):
+                    raw = buf.raw[:64]
+                    kind = int.from_bytes(raw[:4], "little")
+                    if kind == KB_EV_CHAR and shown:
+                        forward_keyboard_chars(keyboard_chars(raw), kb)
+                    elif kind in (KB_EV_CLOSED, KB_EV_DONE) and shown:
+                        shown = 0.0
+                time.sleep(0.01 if shown else 0.05)
+        finally:
+            kb.close()
+
+
+def keyboard_requests(log, alive, poll=0.3, gap=2.0, opener=None):
+    """Android has no input method in Lepton, so an app patched to log KEYBOARD_REQUEST when one of its text fields
+    gets focus (frame.impress_view_display_size: YouTube VR) gets SteamVR's keyboard opened here (OverlayKeyboard),
+    as an input method would open itself. Watches launch.log from its current end until the launcher ends; repeats
+    within `gap` s are one request. (steam://open/keyboard through Steam's pipe and SteamClient.OpenVR.Keyboard.Show()
+    showed nothing in the headset; the keyboard of the game's own overlay only together with the dashboard.)"""
+    if opener is None:
+        keyboard = OverlayKeyboard()
+        keyboard.warm()
+        opener = keyboard.open
+    try:
+        pos = os.path.getsize(log)
+    except OSError:
+        pos = 0
+    tail, last = b"", 0.0
+    while alive():
+        try:
+            with open(log, "rb") as f:
+                f.seek(pos)
+                data = f.read()
+        except OSError:
+            data = b""
+        if data:
+            pos += len(data)
+            lines = (tail + data).split(b"\n")
+            tail = lines.pop()
+            if any(KEYBOARD_REQUEST in ln for ln in lines) and time.time() - last >= gap:
+                last = time.time()
+                try:
+                    opener()
+                except (OSError, RuntimeError) as exc:
+                    print(f"keyboard: {exc}", flush=True)
+        time.sleep(poll)
+
+
 def dashboard_worker(log, parent, wait_start=240, window=120, poll=0.5, ui_log=None, max_hides=10):
     """Close the dashboard at the game's first VR frame (close_start_dashboard) and, for a VR app with its Android
     window shown (vr_text_window), keep SteamVR's theater mode off until the launcher ends."""
@@ -10598,6 +10912,10 @@ def dashboard_worker(log, parent, wait_start=240, window=120, poll=0.5, ui_log=N
             return True
         except (OSError, ValueError):
             return False
+    try:  # dashboard.log is a file: without this the worker's lines only appeared once it ended
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     held = False
     try:
         if vr_text_window(os.path.basename(os.path.dirname(os.path.abspath(log)))):
@@ -10606,6 +10924,7 @@ def dashboard_worker(log, parent, wait_start=240, window=120, poll=0.5, ui_log=N
                 held = True
             except Exception as exc:  # noqa: BLE001 (SteamVR settings unavailable: behave as before)
                 print(f"theater mode: {exc}", flush=True)
+            threading.Thread(target=keyboard_requests, args=(log, alive), daemon=True).start()
         else:
             try:  # a worker that was killed with its game (Steam stopped) left theater mode off
                 theater_settle()
@@ -10624,7 +10943,8 @@ def dashboard_worker(log, parent, wait_start=240, window=120, poll=0.5, ui_log=N
                 print(f"theater mode: {exc}", flush=True)
 
 
-def close_start_dashboard(log, alive, wait_start=240, window=120, poll=0.5, ui_log=None, max_hides=10):
+def close_start_dashboard(log, alive, wait_start=240, window=120, poll=0.5, ui_log=None, max_hides=10,
+                          server_log=None):
     """Close SteamVR's dashboard (Steam's "Resume game" frame menu) that opens when the game submits its first VR
     frame: watch from FrameBridge's first "new layer:" line (the first submitted frame; Steam showed the menu ~0.3 s
     later with ITR2), checking every `poll` s for `window` s after it (at most `max_hides`; agent 59: 120 s / 10, the
@@ -10634,9 +10954,23 @@ def close_start_dashboard(log, alive, wait_start=240, window=120, poll=0.5, ui_l
     for it and stayed paused). Ends with the launcher."""
     if ui_log is None:
         ui_log = os.path.join(STEAM, "logs/vrwebhelper_systemui.txt")
+    if server_log is None:
+        server_log = os.path.join(STEAM, "logs/vrserver.txt")
     _, ui_pos = user_opened_dashboard(ui_log, None)
+    _, server_pos = dashboard_log_has(server_log, None, SCENE_APP_MARKERS)
     deadline, pos, tail = time.time() + wait_start, 0, b""
     while time.time() < deadline and alive():
+        scene, server_pos = dashboard_log_has(server_log, server_pos, SCENE_APP_MARKERS)
+        if scene:  # the game became SteamVR's scene app: its frames follow at once
+            print(f"{time.strftime('%H:%M:%S')} scene app started")
+            break
+        start = ui_pos
+        shown, ui_pos = dashboard_log_has(ui_log, ui_pos, STEAM_START_MENU_MARKERS)
+        if shown:  # SteamVR logged Steam's start menu itself: don't wait for the game's log to catch up
+            if dashboard_log_has(ui_log, start, USER_DASHBOARD_MARKERS)[0]:
+                print(f"{time.strftime('%H:%M:%S')} dashboard opened with the controller: leaving it to the player")
+                return
+            break
         try:
             with open(log, "rb") as f:
                 f.seek(pos)

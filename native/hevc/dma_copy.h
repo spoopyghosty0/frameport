@@ -22,6 +22,8 @@ class FramePortDmaCopy {
     struct Entry {dev_t device;ino_t inode;VkBufferUsageFlags usage;Buffer imported;};
     std::vector<Entry> cache;
     bool attempted=false,ready=false,unsafe=false;
+    unsigned imports=0;
+    bool in_flight=false;  // a copy submitted with wait=false, until finish()
     template<class T>static T info(VkStructureType type){T value={};value.sType=type;return value;}
     bool check(VkResult r,const char *where){if(r!=VK_SUCCESS)ALOGW("GPU video %s: %d",where,r);return r==VK_SUCCESS;}
     bool import(int fd,VkBufferUsageFlags usage,Buffer &out) {
@@ -56,13 +58,14 @@ class FramePortDmaCopy {
     bool cached(int fd,VkBufferUsageFlags usage,Buffer &out){
         struct stat st={};if(fstat(fd,&st))return false;
         for(auto &e:cache)if(e.device==st.st_dev&&e.inode==st.st_ino&&e.usage==usage){out=e.imported;return true;}
-        Buffer b;bool ok=import(fd,usage,b);if(!ok){release(b);return false;}
+        imports++;Buffer b;bool ok=import(fd,usage,b);if(!ok){release(b);return false;}
         cache.push_back({st.st_dev,st.st_ino,usage,b});out=b;return true;
     }
 public:
     void clearBuffers(){if(device){vkDeviceWaitIdle(device);for(auto &e:cache)release(e.imported);cache.clear();}}
     bool available(){if(!attempted){attempted=true;ready=init();}return ready;}
     bool failedAfterSubmit()const{return unsafe;}
+    unsigned takeImports(){unsigned n=imports;imports=0;return n;}
     bool init(){
         auto app=info<VkApplicationInfo>(VK_STRUCTURE_TYPE_APPLICATION_INFO);app.apiVersion=VK_API_VERSION_1_1;
         auto create=info<VkInstanceCreateInfo>(VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO);create.pApplicationInfo=&app;
@@ -96,7 +99,17 @@ public:
         return check(vkAllocateCommandBuffers(device,&a,&command),"allocate command buffer")&&
             check(vkCreateFence(device,&f,nullptr,&completed),"create fence");
     }
-    bool copy(int source,int dest,const VkBufferCopy *regions,unsigned count){
+    // wait=false: return once submitted; finish() waits for it (the caller keeps
+    // both buffers untouched until then).
+    bool finish(){
+        if(!in_flight)return true;
+        in_flight=false;
+        bool ok=check(vkWaitForFences(device,1,&completed,VK_TRUE,10000000000ull),"wait fence");
+        unsafe=!ok;if(!ok)vkDeviceWaitIdle(device);
+        return ok;
+    }
+    bool copy(int source,int dest,const VkBufferCopy *regions,unsigned count,bool wait=true){
+        if(!finish())return false;
         unsafe=false;
         struct stat s={},d={};
         if(!count||fstat(source,&s)||fstat(dest,&d))return false;
@@ -106,7 +119,7 @@ public:
             regions[i].size>(VkDeviceSize)d.st_size-regions[i].dstOffset)return false;
         // Make room for the pair before resolving either handle. Evicting
         // while importing the destination could destroy the source handle.
-        if(cache.size()>30)clearBuffers();
+        if(cache.size()>64)clearBuffers();
         Buffer buffers[2];bool ok=cached(source,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,buffers[0])&&
             cached(dest,VK_BUFFER_USAGE_TRANSFER_DST_BIT,buffers[1]);
         VkCommandBuffer cmd=command;VkFence fence=completed;
@@ -129,6 +142,7 @@ public:
         }
         if(ok){auto s=info<VkSubmitInfo>(VK_STRUCTURE_TYPE_SUBMIT_INFO);s.commandBufferCount=1;s.pCommandBuffers=&cmd;
             ok=check(vkQueueSubmit(queue,1,&s,fence),"submit");
+            if(ok && !wait){in_flight=true;return true;}
             if(ok){ok=check(vkWaitForFences(device,1,&fence,VK_TRUE,10000000000ull),"wait fence");unsafe=!ok;}}
         if(!ok&&device)vkDeviceWaitIdle(device);
         return ok;

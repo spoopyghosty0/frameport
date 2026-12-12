@@ -1138,6 +1138,24 @@ class HybridApp(Patch):
         ctx.env[self.ENV_KEY] = self.FEATURE
 
 
+class KeepKeystore(Patch):
+    id = "device.keep_keystore"
+    title = "Keep sign-ins after updates"
+    description = ("Lepton starts an app's Android system data afresh whenever its APK changes (every update on the "
+                   "Frame). That deletes the keys Android's keystore holds for the app, while the app's own data "
+                   "stays. Apps that encrypt a saved sign-in with such a key then can't read it (e.g. YouTube: an "
+                   "endless spinner instead of the home feed until the user signs out and in again). FramePort's "
+                   "Podman wrapper keeps a copy of the app's key files next to its data and puts them back after an "
+                   "update. The APK isn't changed. Applied with Update on Frame.")
+    category = "device"
+    needs_vr = False
+    stage = "install"  # the launcher exports FRAMEPORT_KEEP_KEYSTORE; the agent's Podman wrapper copies the keys
+    ENV_KEY = "FRAMEPORT_KEEP_KEYSTORE"
+
+    def install(self, ctx: InstallContext) -> None:
+        ctx.env[self.ENV_KEY] = "1"
+
+
 def foveation_options(params):
     mode = params.get("mode") or ""
     if mode not in ("", "tracked", "fixed", "off"):
@@ -1308,6 +1326,7 @@ register(HideNavBar)
 register(Language)
 register(SteamGamepad)
 register(HybridApp)
+register(KeepKeystore)
 register(SharedFolder)
 register(ExtraFolder)
 register(Offline)

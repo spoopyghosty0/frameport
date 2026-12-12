@@ -2,6 +2,7 @@
 Android provides (org.apache.http.legacy …) go back into the manifest, always optional."""
 from __future__ import annotations
 
+import dataclasses
 import re
 import zipfile
 
@@ -155,7 +156,9 @@ def test_detect_from_original_manifest(tmp_path):
     assert "frame.keep_system_libraries" in engine.suggest(YOUTUBE, use_catalog=False).patches
     assert "frame.keep_system_libraries" not in engine.suggest(_analysis(), use_catalog=False).patches
     # 2D apps aren't converted by OVRPort: their manifests keep the entries (and they stay unchanged)
-    flat = _analysis(vr_kind="none", uses_libraries=["org.apache.http.legacy"])
+    # (another package: YouTube's own panel/Impress patches apply to YouTube even as a 2D app)
+    flat = dataclasses.replace(_analysis(vr_kind="none", uses_libraries=["org.apache.http.legacy"]),
+                               package="com.example.flat")
     assert not patch.applies(flat)
     recipe = engine.suggest(flat, use_catalog=False)
     assert "frame.keep_system_libraries" not in recipe.patches and recipe.as_is

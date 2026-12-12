@@ -15,6 +15,14 @@ PATH = re.compile(rb"/(?:[A-Za-z0-9_-]+/)*etc/openxr/1/active_runtime(?:\.[A-Za-
 COMPOSED_MANIFEST = "/sdcard/fp/1/active_runtime.json"
 PARTITIONS = ("/product", "/odm", "/oem", "/vendor", "/system")
 SUBDIR = "/etc/openxr/"
+# Some newer Google builds pool this fragment behind a one-byte marker and
+# reference the slash at +1. llvm-readelf renders the control byte as a dot.
+PREFIXED_SUBDIR = "\x18/etc/openxr/"
+# Newer Khronos loaders keep ``/etc`` in each partition literal and use a
+# separate relative ``openxr/`` fragment.  The resulting paths are identical,
+# but the older fragment-table detector cannot see them.
+ETC_PARTITIONS = tuple(f"{partition}/etc" for partition in PARTITIONS)
+RELATIVE_SUBDIR = "openxr/"
 BROKERS = ("org.khronos.openxr.runtime_broker", "org.khronos.openxr.system_runtime_broker")
 # Android's implicit API layer folders are <partition>/etc + openxr/1 + this suffix. FrameBridge's own (inner) loader
 # loads them; the game's loader must not, or Valve's layer is stacked twice in one process and its two chains call
@@ -52,8 +60,12 @@ def composed(data: bytes) -> bool:
     """
     sec = ELFFile(io.BytesIO(data)).get_section_by_name(".rodata")
     strings = set(sec.data().split(b"\0")) if sec else set()
-    return (all(s.encode() in strings for s in (*PARTITIONS, SUBDIR, "/active_runtime.json"))
-            and any(s.startswith(b"/active_runtime.") and s.endswith(b".json") for s in strings))
+    suffixes = (b"/active_runtime.json" in strings
+                and any(s.startswith(b"/active_runtime.") and s.endswith(b".json") for s in strings))
+    old_layout = all(s.encode() in strings for s in (*PARTITIONS, SUBDIR))
+    prefixed_layout = all(s.encode() in strings for s in (*PARTITIONS, PREFIXED_SUBDIR))
+    new_layout = all(s.encode() in strings for s in (*ETC_PARTITIONS, RELATIVE_SUBDIR))
+    return suffixes and (old_layout or prefixed_layout or new_layout)
 
 
 def redirected(data: bytes) -> bool:
@@ -64,8 +76,14 @@ def redirected(data: bytes) -> bool:
         return True
     sec = ELFFile(io.BytesIO(data)).get_section_by_name(".rodata")
     strings = set(sec.data().split(b"\0")) if sec else set()
-    return (b"card/fp/" in strings and b"/sd" in strings
-            and not any(p.encode() in strings for p in PARTITIONS))
+    old_layout = (b"card/fp/" in strings and b"/sd" in strings
+                  and not any(p.encode() in strings for p in PARTITIONS))
+    prefixed_layout = (b"\x18card/fp/" in strings and b"/sd" in strings
+                       and not any(p.encode() in strings for p in PARTITIONS))
+    new_layout = (b"/sdcard" in strings and b"fp/" in strings
+                  and not any(p.encode() in strings for p in ETC_PARTITIONS)
+                  and RELATIVE_SUBDIR.encode() not in strings)
+    return old_layout or prefixed_layout or new_layout
 
 
 def implicit_layers(data: bytes) -> bool:
@@ -76,9 +94,19 @@ def implicit_layers(data: bytes) -> bool:
 def rewrite(data: bytes) -> tuple[bytes, int]:
     count = 0
     if composed(data):
-        # Keep every candidate identical: /sd + card/fp/ + 1 + /active_runtime[.ABI].json.
+        sec = ELFFile(io.BytesIO(data)).get_section_by_name(".rodata")
+        strings = set(sec.data().split(b"\0")) if sec else set()
+        # Keep every candidate identical.  All known Khronos fragment tables
+        # become /sdcard/fp/1/active_runtime[.ABI].json.
+        replacements = []
+        if all(s.encode() in strings for s in (*PARTITIONS, SUBDIR)):
+            replacements += [(p, "/sd") for p in PARTITIONS] + [(SUBDIR, "card/fp/")]
+        if all(s.encode() in strings for s in (*PARTITIONS, PREFIXED_SUBDIR)):
+            replacements += [(p, "/sd") for p in PARTITIONS] + [(PREFIXED_SUBDIR, "\x18card/fp/")]
+        if all(s.encode() in strings for s in (*ETC_PARTITIONS, RELATIVE_SUBDIR)):
+            replacements += [(p, "/sdcard") for p in ETC_PARTITIONS] + [(RELATIVE_SUBDIR, "fp/")]
         # These partition literals may be pooled with app strings; see DEVICE_NOTES.
-        for old, new in [(p, "/sd") for p in PARTITIONS] + [(SUBDIR, "card/fp/")]:
+        for old, new in replacements:
             data, n = elf.replace_rodata_string(data, old, new)
             count += n
     for old in paths(data):

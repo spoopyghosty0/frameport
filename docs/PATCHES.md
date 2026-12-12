@@ -2,7 +2,7 @@
 
 # Patches
 
-Every patch and game setting FramePort knows: 220 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
+Every patch and game setting FramePort knows: 227 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
 
 Each entry says what the patch does, whether it changes the APK or only the install, when FramePort suggests it, its options, the catalog games whose recipe names it and the launch-test signatures that suggest it. Patches that are on by default are on for every game, so the catalog rarely names them.
 
@@ -11,9 +11,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 ## Groups
 
 - [Patches from OVRPort](#group-overport) (25)
-- [Steam Frame patches](#group-frame) (78)
+- [Steam Frame patches](#group-frame) (83)
 - [Game settings](#group-adapter) (90)
-- [Files and settings on the Frame](#group-device) (14)
+- [Files and settings on the Frame](#group-device) (16)
 - [PC VR (Proton and Revive)](#group-pcvr) (13)
 
 ## Index
@@ -61,17 +61,19 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Play services: Android 11 version checks](#frame-gms_platform_version) | `frame.gms_platform_version` | Steam Frame patches | 5 |
 | [Godot apps: start without a clipboard service](#frame-godot_clipboard) | `frame.godot_clipboard` | Steam Frame patches | 1 |
 | [Horizon platform stand-in (no licence answers)](#frame-horizon_platform_stub) | `frame.horizon_platform_stub` | Steam Frame patches |  |
-| [Hardware video decoding (H.264, HEVC, VP9)](#frame-hw_video_decode) | `frame.hw_video_decode` | Steam Frame patches | 57 |
+| [Hardware video decoding (H.264, HEVC, VP9)](#frame-hw_video_decode) | `frame.hw_video_decode` | Steam Frame patches | 58 |
+| [Impress: show its Android panels (menus, controls)](#frame-impress_view_display_size) | `frame.impress_view_display_size` | Steam Frame patches | 1 |
 | [Interaction SDK: telemetry off](#frame-isdk_telemetry) | `frame.isdk_telemetry` | Steam Frame patches | default |
 | [Just Dance VR: keep progress in the local save](#frame-justdance_local_save) | `frame.justdance_local_save` | Steam Frame patches |  |
-| [Keep Android's shared libraries the app uses](#frame-keep_system_libraries) | `frame.keep_system_libraries` | Steam Frame patches | default |
+| [Keep Android's shared libraries the app uses](#frame-keep_system_libraries) | `frame.keep_system_libraries` | Steam Frame patches | default · 1 |
 | [Language packs from the game's files](#frame-langpacks) | `frame.langpacks` | Steam Frame patches |  |
 | [Launcher category (INFO → LAUNCHER)](#frame-launcher) | `frame.launcher` | Steam Frame patches | default |
 | [GL wrapper: OpenGL ES depth formats (Minecraft)](#frame-ltw_depth) | `frame.ltw_depth` | Steam Frame patches | default |
 | [Fix Lua startup crashes on Frame](#frame-luajit_pointers) | `frame.luajit_pointers` | Steam Frame patches | 1 |
 | [Start the game in the app's main process](#frame-main_process) | `frame.main_process` | Steam Frame patches | default |
+| [Video decoder retries when its surface is still busy](#frame-media_surface_retry) | `frame.media_surface_retry` | Steam Frame patches | 1 |
 | [Unity: disable Meta depth occlusion](#frame-meta_depth_occlusion) | `frame.meta_depth_occlusion` | Steam Frame patches | 1 |
-| [Declare Meta-only permissions](#frame-meta_permissions) | `frame.meta_permissions` | Steam Frame patches | 18 |
+| [Declare Meta-only permissions](#frame-meta_permissions) | `frame.meta_permissions` | Steam Frame patches | 19 |
 | [Meta XR Audio: skip Quest telemetry class](#frame-metaxr_telemetry) | `frame.metaxr_telemetry` | Steam Frame patches | default |
 | [Clear android:debuggable](#frame-nodebug) | `frame.nodebug` | Steam Frame patches | 3 |
 | [OBB disk images: unpack instead of mounting](#frame-obb_mount_emul) | `frame.obb_mount_emul` | Steam Frame patches |  |
@@ -90,8 +92,8 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [SDL apps: start without a clipboard service](#frame-sdl_clipboard) | `frame.sdl_clipboard` | Steam Frame patches | 9 |
 | [Stress Level Zero: let Unity start Vulkan itself](#frame-slz_vulkan_hooks) | `frame.slz_vulkan_hooks` | Steam Frame patches | 1 |
 | [Keep the same Android device id between starts](#frame-stable_android_id) | `frame.stable_android_id` | Steam Frame patches |  |
-| [Start straight in VR (skip the 2D launcher)](#frame-start_activity) | `frame.start_activity` | Steam Frame patches |  |
-| [Embedded OpenXR loader: use FrameBridge](#frame-static_openxr_loader) | `frame.static_openxr_loader` | Steam Frame patches |  |
+| [Start straight in VR (skip the 2D launcher)](#frame-start_activity) | `frame.start_activity` | Steam Frame patches | 1 |
+| [Embedded OpenXR loader: use FrameBridge](#frame-static_openxr_loader) | `frame.static_openxr_loader` | Steam Frame patches | 1 |
 | [Allow swapchains larger than 4096 px](#frame-swapchain_limit) | `frame.swapchain_limit` | Steam Frame patches | default |
 | [Team Beef ports: treat the Frame as a Meta headset](#frame-tbxr_vendor) | `frame.tbxr_vendor` | Steam Frame patches | 3 |
 | [Unity App UI: no Android 12 vibrator](#frame-unity_appui_vibrator) | `frame.unity_appui_vibrator` | Steam Frame patches | 1 |
@@ -122,6 +124,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Vulkan: drop invalid render-pass pointers](#frame-vk_sanitize) | `frame.vk_sanitize` | Steam Frame patches | default · 1 |
 | [VrApi → OpenXR bridge](#frame-vrapi_bridge) | `frame.vrapi_bridge` | Steam Frame patches | 4 |
 | [Quiet Meta's VrApi loader (OpenXR games)](#frame-vrapi_stub) | `frame.vrapi_stub` | Steam Frame patches | 2 |
+| [YouTube VR: offer the 8K quality list](#frame-youtube_8k_list) | `frame.youtube_8k_list` | Steam Frame patches |  |
+| [YouTube VR: allow panel to enter immersive mode](#frame-youtube_hybrid_mode) | `frame.youtube_hybrid_mode` | Steam Frame patches | 1 |
+| [YouTube VR: main panel clickable while the sign-in pop-up is open](#frame-youtube_signin_passthrough) | `frame.youtube_signin_passthrough` | Steam Frame patches |  |
 | [OpenGL ES: shader fixes (Vulkan layer under Zink)](#frame-zink_shader_fix) | `frame.zink_shader_fix` | Steam Frame patches | 2 |
 | [Unique controller action names](#adapter-action_dedup) | `adapter.action_dedup` | Game settings |  |
 | [Pointer start](#adapter-aim_forward) | `adapter.aim_forward` | Game settings |  |
@@ -129,7 +134,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Pointer turn](#adapter-aim_yaw) | `adapter.aim_yaw` | Game settings |  |
 | [Fix inside-out mixed reality](#adapter-alpha_blend_emul) | `adapter.alpha_blend_emul` | Game settings |  |
 | [Use controllers](#adapter-controller_fix) | `adapter.controller_fix` | Game settings | 2 |
-| [Show Steam Frame controllers](#adapter-controller_models) | `adapter.controller_models` | Game settings | 10 |
+| [Show Steam Frame controllers](#adapter-controller_models) | `adapter.controller_models` | Game settings | 11 |
 | [Show cube loading screens](#adapter-cube_quads) | `adapter.cube_quads` | Game settings |  |
 | [Stand in for cube layers](#adapter-cube_standin) | `adapter.cube_standin` | Game settings |  |
 | [Show curved menus and screens](#adapter-cylinder_strips) | `adapter.cylinder_strips` | Game settings |  |
@@ -153,11 +158,11 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Ignore focus dips up to](#adapter-focus_hold_ms) | `adapter.focus_hold_ms` | Game settings | 2 |
 | [Hide Quest foveation](#adapter-foveation_fix) | `adapter.foveation_fix` | Game settings |  |
 | [Clear the game's GL errors (GLES)](#adapter-gl_error_clear) | `adapter.gl_error_clear` | Game settings | 5 |
-| [Hide fast anti-aliasing (OpenGL ES)](#adapter-gl_hide_msrtt) | `adapter.gl_hide_msrtt` | Game settings | 1 |
-| [Draw each eye separately (OpenGL ES)](#adapter-gl_hide_multiview) | `adapter.gl_hide_multiview` | Game settings | 1 |
+| [Hide fast anti-aliasing (OpenGL ES)](#adapter-gl_hide_msrtt) | `adapter.gl_hide_msrtt` | Game settings | 2 |
+| [Draw each eye separately (OpenGL ES)](#adapter-gl_hide_multiview) | `adapter.gl_hide_multiview` | Game settings | 2 |
 | [GL shim: high-precision vertex shaders](#adapter-gl_highp_markers) | `adapter.gl_highp_markers` | Game settings | 1 |
 | [GL shim: integer vertex inputs](#adapter-gl_int_attribs) | `adapter.gl_int_attribs` | Game settings | 1 |
-| [Flat panel diagnostics (log)](#adapter-gl_mv_debug) | `adapter.gl_mv_debug` | Game settings |  |
+| [Flat panel diagnostics (log)](#adapter-gl_mv_debug) | `adapter.gl_mv_debug` | Game settings | 1 |
 | [Keep the game's graphics state (GLES)](#adapter-gl_state_guard) | `adapter.gl_state_guard` | Game settings |  |
 | [Stop buzzing during loading screens](#adapter-haptic_cap) | `adapter.haptic_cap` | Game settings |  |
 | [Fix freezes when controllers vibrate](#adapter-haptic_fix) | `adapter.haptic_fix` | Game settings | 149 |
@@ -184,7 +189,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Re-create play space](#adapter-respace_kick) | `adapter.respace_kick` | Game settings |  |
 | [Render resolution (supersampling)](#adapter-scale) | `adapter.scale` | Game settings | 19 |
 | [Room depth](#adapter-scene_depth) | `adapter.scene_depth` | Game settings |  |
-| [Use room layout](#adapter-scene_emul) | `adapter.scene_emul` | Game settings | 27 |
+| [Use room layout](#adapter-scene_emul) | `adapter.scene_emul` | Game settings | 28 |
 | [Room height](#adapter-scene_height) | `adapter.scene_height` | Game settings |  |
 | [Hide play-area size](#adapter-scene_hide_bounds) | `adapter.scene_hide_bounds` | Game settings | 1 |
 | [Scan when requested](#adapter-scene_scan_request) | `adapter.scene_scan_request` | Game settings |  |
@@ -213,20 +218,22 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Unstick games at their logo](#adapter-wait_balance) | `adapter.wait_balance` | Game settings |  |
 | [OpenGL ES shader dump (diagnostics)](#adapter-zink_shader_dump) | `adapter.zink_shader_dump` | Game settings |  |
 | [OpenGL ES shader fixes](#adapter-zink_shader_fix) | `adapter.zink_shader_fix` | Game settings | 2 |
+| [Report a Quest headset as the Android device](#device-build_identity) | `device.build_identity` | Files and settings on the Frame |  |
 | [Keep the game's saved resolution in step](#device-config_sync) | `device.config_sync` | Files and settings on the Frame | 1 |
 | [Show as VR or as a flat window](#device-display_mode) | `device.display_mode` | Files and settings on the Frame |  |
 | [Share a folder of the Frame](#device-extra_folder) | `device.extra_folder` | Files and settings on the Frame |  |
 | [Settings files for the game](#device-files) | `device.files` | Files and settings on the Frame | 3 |
 | [Foveated rendering (Valve)](#device-foveation) | `device.foveation` | Files and settings on the Frame | 6 |
-| [Headset model](#device-headset_model) | `device.headset_model` | Files and settings on the Frame | default |
+| [Headset model](#device-headset_model) | `device.headset_model` | Files and settings on the Frame | default · 1 |
 | [Hide Android's navigation bar](#device-hide_navbar) | `device.hide_navbar` | Files and settings on the Frame |  |
-| [Hybrid app: allow the switch into VR](#device-hybrid_app) | `device.hybrid_app` | Files and settings on the Frame |  |
+| [Hybrid app: allow the switch into VR](#device-hybrid_app) | `device.hybrid_app` | Files and settings on the Frame | 1 |
+| [Keep sign-ins after updates](#device-keep_keystore) | `device.keep_keystore` | Files and settings on the Frame | 1 |
 | [Game language](#device-language) | `device.language` | Files and settings on the Frame |  |
 | [Extra Lepton settings](#device-lepton_env) | `device.lepton_env` | Files and settings on the Frame | 3 |
 | [Offline (no network)](#device-offline) | `device.offline` | Files and settings on the Frame |  |
 | [Share a folder with another game](#device-shared_folder) | `device.shared_folder` | Files and settings on the Frame |  |
 | [Controllers as a gamepad (Steam Input)](#device-steam_gamepad) | `device.steam_gamepad` | Files and settings on the Frame | 2 |
-| [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 159 |
+| [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 160 |
 | [Launch options (SteamVR or OpenXR)](#pcvr-launch_args) | `pcvr.launch_args` | PC VR (Proton and Revive) | 2 |
 | [Provide the Oculus runtime from Revive (Frame)](#pcvr-libovr_redirect) | `pcvr.libovr_redirect` | PC VR (Proton and Revive) |  |
 | [No Unreal crash reporter](#pcvr-no_crash_reporter) | `pcvr.no_crash_reporter` | PC VR (Proton and Revive) |  |
@@ -767,10 +774,22 @@ Plays the game's videos on the Frame's video hardware, so 4K and 8K video runs s
 - `frame.hw_video_decode` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested (on):** The game plays video through Android's decoders (MediaCodec, ExoPlayer or VLC): decode it on the Frame's hardware.
-- **Catalog games (57):** 4XVR Video Player, &lt;RUNNER&gt;, AimAssault, AJAX ALL POWERFUL, Amid Evil, AugmentedEmpire, Batman: Arkham Shadow, Battlemarked and 49 more.
+- **Catalog games (58):** 4XVR Video Player, &lt;RUNNER&gt;, AimAssault, AJAX ALL POWERFUL, Amid Evil, AugmentedEmpire, Batman: Arkham Shadow, Battlemarked and 50 more.
 - **Source:** [patches/frame/hw_video_decode.py](../src/frameport/patches/frame/hw_video_decode.py)
 
 > Decodes the game's videos on the Frame's hardware video decoder instead of Android's software decoders, which stutter or fall behind with 4K/8K video (for example video players, Batman: Arkham Shadow's cutscenes). Adds FramePort's codec plugin (OMX.frameport.avc/hevc/vp9.decoder) to this game's container only; the APK isn't changed. When the hardware is busy (for example Steam's own hardware video decoding is on) the video is decoded in software as before.
+
+### <a id="frame-impress_view_display_size"></a>Impress: show its Android panels (menus, controls)
+
+Shows the menus and player controls of Google Impress apps (for example YouTube VR's immersive mode) instead of black rectangles.
+
+- `frame.impress_view_display_size` · also for 2D apps · revision 11
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested (on):** YouTube VR's immersive menus are otherwise black rectangles on Lepton.
+- **Catalog games (1):** YouTube VR.
+- **Source:** [patches/frame/impress_view_display.py](../src/frameport/patches/frame/impress_view_display.py)
+
+> Apps with Google's Impress renderer (YouTube VR's immersive mode) draw their menus and player controls on hidden Android screens. Lepton's Android 11 gives each new hidden screen a 1x1 picture instead of its real size, and closes a panel whenever its screen is resized, so panels show as black rectangles. The app re-sends each screen's size shortly after creating it and keeps its panels open, as newer Android does.
 
 ### <a id="frame-isdk_telemetry"></a>Interaction SDK: telemetry off
 
@@ -805,6 +824,7 @@ Lets apps start that need one of Android's optional libraries (for example YouTu
 - `frame.keep_system_libraries` · on by default
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** YouTube VR.
 - **Suggested by launch-test signatures:**
   - `system-library-missing` (fatal): The app closed at start because it can't find classes from one of Android's optional libraries (for example org.apache.http.legacy in YouTube VR).
 - **Source:** [patches/frame/system_libraries.py](../src/frameport/patches/frame/system_libraries.py)
@@ -872,6 +892,18 @@ Keeps the game from being closed about a minute after it starts (it runs in a se
 
 > Some apps run their game activity in a process of its own (android:process, e.g. Halo CE VR's ":halo_game"), started from a 2D launcher activity. Lepton starts the game activity directly and watches only the app's main process, which then never exists: about a minute in, Lepton decides the app "did not start" and closes it, at whatever point the game has reached. This runs those activities in the main process (only their android:process value changes).
 
+### <a id="frame-media_surface_retry"></a>Video decoder retries when its surface is still busy
+
+Lets YouTube VR start the next video after it fell back to its own software decoder (videos otherwise spin forever).
+
+- `frame.media_surface_retry` · also for 2D apps
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested (on):** YouTube VR's videos otherwise stop loading after a software-decoder fallback.
+- **Catalog games (1):** YouTube VR.
+- **Source:** [patches/frame/media_surface_retry.py](../src/frameport/patches/frame/media_surface_retry.py)
+
+> After falling back to its own software video decoder, YouTube VR's next video can't start: the video surface is still held by the earlier decoder and the player spins forever. The decoder start is retried once after freeing the surface.
+
 ### <a id="frame-meta_depth_occlusion"></a>Unity: disable Meta depth occlusion
 
 Keeps objects visible up close in mixed-reality games that would hide them behind your room using Meta's depth sensor, which the Frame lacks (for example Laser Dance).
@@ -892,7 +924,7 @@ Declares Meta's permissions some mixed-reality games ask for, so they don't stop
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Mixed-reality game that needs the room model: its 'use spatial data' permission must be granted (for example Demeter).
 - **Suggested (on):** Uses Meta's room or anchor APIs: their permissions must be granted, or the game never asks for the room (for example NOPE's MR mode).
-- **Catalog games (18):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, BattleTalent, Demeter, DeoVR Hyper, Laser Dance and 10 more.
+- **Catalog games (19):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, BattleTalent, Demeter, DeoVR Hyper, Laser Dance and 11 more.
 - **Source:** [patches/frame/manifest_fixes.py](../src/frameport/patches/frame/manifest_fixes.py)
 
 > Declares com.oculus.permission.* / horizonos.permission.* that the app uses, so Android grants them at install (for example the 'use spatial data' permission of mixed-reality games like Demeter).
@@ -1147,6 +1179,7 @@ Opens the app straight in VR, skipping its flat launcher screen. Turn off to use
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Offered (off):** The app opens a 2D launcher; its VR part is …. Turn on to start that directly once the app is set up.
 - **Options:** `activity`: str, default empty — Activity to start (empty: the app's VR activity)
+- **Catalog games (1):** YouTube VR.
 - **Source:** [patches/frame/manifest_fixes.py](../src/frameport/patches/frame/manifest_fixes.py)
 
 > Some apps open a flat Android launcher that then starts a separate VR activity (for example WiiCompiled). Shown with Lepton's flat window, that window stays in view after the VR part starts. This makes the VR activity the one Lepton starts (its LAUNCHER category), so the app opens in VR with no flat window. Everything only the launcher does (choosing or importing content) is skipped: turn it off for a run when you need the launcher, and turn off "Show the app's Android window".
@@ -1155,10 +1188,11 @@ Opens the app straight in VR, skipping its flat launcher screen. Turn off to use
 
 Makes an embedded OpenXR loader use FrameBridge and your game settings.
 
-- `frame.static_openxr_loader` · revision 2
+- `frame.static_openxr_loader` · revision 3
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** The embedded Khronos OpenXR loader bypasses FrameBridge.
 - **Requires:** [`frame.adapter`](#frame-adapter)
+- **Catalog games (1):** YouTube VR.
 - **Suggested by launch-test signatures:**
   - `static-openxr-loader-bypass` (warning): A Khronos loader loaded the system runtime without FrameBridge.
 - **Source:** [patches/frame/static_openxr_loader.py](../src/frameport/patches/frame/static_openxr_loader.py)
@@ -1572,6 +1606,41 @@ Stops Meta's old VR library from closing the game at start (for example Jurassic
 
 > Some OpenXR games still ship Meta's VrApi loader and call it a few times without starting VrApi (for example Jurassic World Aftermath); Meta's loader then stops the game ("vrapi_SetPropertyInt was called before vrapi_Initialize()"). Replaces it with a library that has the same functions, each doing nothing. Only for games whose VR runs through OVRPlugin on OpenXR.
 
+### <a id="frame-youtube_8k_list"></a>YouTube VR: offer the 8K quality list
+
+YouTube VR uses its quality list that goes up to 8K (4320p).
+
+- `frame.youtube_8k_list` · also for 2D apps · revision 2
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Source:** [patches/frame/youtube_8k_list.py](../src/frameport/patches/frame/youtube_8k_list.py)
+
+> YouTube VR picks between a quality list that ends at 2160p and one that goes to 4320p with a server-controlled flag. This patch turns that one flag on in the app. Needs a video codec that lists 8K (FramePort's experimental 8K build). Experimental.
+
+### <a id="frame-youtube_hybrid_mode"></a>YouTube VR: allow panel to enter immersive mode
+
+Lets YouTube's flat panel enter immersive VR and compiles its video shaders on Lepton.
+
+- `frame.youtube_hybrid_mode` · also for 2D apps · revision 5
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested (on):** YouTube's panel otherwise rejects its immersive activity on Lepton's Valve Android identity.
+- **Requires:** [`device.hybrid_app`](#device-hybrid_app)
+- **Catalog games (1):** YouTube VR.
+- **Source:** [patches/frame/youtube_hybrid_mode.py](../src/frameport/patches/frame/youtube_hybrid_mode.py)
+
+> YouTube's panel checks for a Meta/Oculus Android build before it starts its immersive activity. Lepton reports Valve even when the OpenXR headset identity is Quest 3, and YouTube's unavailable server flag otherwise selects its obsolete renderer. The app-local checks report supported and select Impress, while Android's global identity remains unchanged. Its Impress video shaders also use a Qualcomm-only bias argument with external-OES textures; the GL shim removes only that invalid argument so Mesa can compile the immersive video materials. 'Go to panel mode' stays in immersive view: it would hand over to Meta's home shell, which Lepton doesn't have, and leave only Android's launcher.
+
+### <a id="frame-youtube_signin_passthrough"></a>YouTube VR: main panel clickable while the sign-in pop-up is open
+
+Lets you click YouTube VR's main panel while its sign-in pop-up is open (the pop-up doesn't show on the Frame).
+
+- `frame.youtube_signin_passthrough` · also for 2D apps · revision 2
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested (on):** YouTube VR's main panel is otherwise unclickable while signed out.
+- **Source:** [patches/frame/youtube_signin_passthrough.py](../src/frameport/patches/frame/youtube_signin_passthrough.py)
+
+> Signed out, YouTube VR opens a sign-in pop-up at start and covers its main panel with an invisible click blocker until the pop-up is closed. In Lepton the pop-up never appears in the headset, so the main panel can't be clicked, and its invisible panel catches the pointer in front of you. The blocker is made inert and the pop-up closes itself after opening.
+
 ### <a id="frame-zink_shader_fix"></a>OpenGL ES: shader fixes (Vulkan layer under Zink)
 
 Repairs shaders that hang the graphics chip at certain effects, from the game's recipe (for example Vader Immortal's lightspeed jump).
@@ -1683,7 +1752,7 @@ For games that show the headset's own controllers. Takes effect after a reinstal
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Controllers → "Show Steam Frame controllers".
-- **Catalog games (10):** Hitstream, Movie Deck for Plex, Neko Atsume Purrfect, Ocean Rift, Real VR Fishing, Sketchar Meta, SynthRiders, UNDERDOGS and 2 more.
+- **Catalog games (11):** Hitstream, Movie Deck for Plex, Neko Atsume Purrfect, Ocean Rift, Real VR Fishing, Sketchar Meta, SynthRiders, UNDERDOGS and 3 more.
 - **Suggested by launch-test signatures:**
   - `render-model-requested` (info): The game shows Quest controllers (or none) because the Frame doesn't provide controller models.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -2041,7 +2110,7 @@ For Unity games that crash when they turn on anti-aliasing (for example The Room
 - **Options:**
   - Value: int, default `1`.
   - Game settings → Troubleshooting → "Hide fast anti-aliasing (OpenGL ES)" (advanced).
-- **Catalog games (1):** BlazeRush.
+- **Catalog games (2):** BlazeRush, YouTube VR.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > GL shim only: hide GL_EXT_multisampled_render_to_texture(2) (Zink crashes rendering Unity's runtime MSAA eye buffer through it, for example The Room VR).
@@ -2056,7 +2125,7 @@ For older games whose picture stays black on the Frame (for example Path of the 
 - **Options:**
   - Value: int, default `-1`.
   - Game settings → Troubleshooting → "Draw each eye separately (OpenGL ES)" (advanced): Automatic (`-1`), On (`1`), Off (`0`).
-- **Catalog games (1):** BlazeRush.
+- **Catalog games (2):** BlazeRush, YouTube VR.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > GL shim only: hide GL_OVR_multiview so all passes use single-view shaders. For GLES games whose multiview shaders fail on single-view render targets (for example Path of the Warrior). -1 (default) = the shim decides: Unity and Unreal keep multiview (they render it themselves), other engines get it hidden; 1 = always hide, 0 = never.
@@ -2101,6 +2170,7 @@ Logs details when flat panels stay black. No effect on the game.
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Troubleshooting → "Flat panel diagnostics (log)" (advanced).
+- **Catalog games (1):** YouTube VR.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Diagnostics for frame.gl_multiview_fbo: checks for GL errors after every single-view draw of a multiview shader and logs counters every 5 seconds (tag GLMV in launch.log). 2 (frameport settings) also checks every draw and logs the draw state, failed texture uploads and shader compiles and, for idTech 4 engines, the game clock.
@@ -2503,7 +2573,7 @@ Scene games get your saved room. Without one, they get a simple room from the pl
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Mixed reality → "Use room layout".
-- **Catalog games (27):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, AugmentedEmpire, Battlemarked, BattleTalent, cubism and 19 more.
+- **Catalog games (28):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, AugmentedEmpire, Battlemarked, BattleTalent, cubism and 20 more.
 - **Suggested by launch-test signatures:**
   - `mr-discovery-unsupported` (warning): The game cannot discover a Meta room.
   - `scene-missing` (warning): The game wants Meta's room data (scene API), which the Frame lacks.
@@ -2943,6 +3013,18 @@ Repairs OpenGL ES shaders that hang the graphics chip, from the game's recipe.
 
 Files, environment and window options written on the Frame when a Quest game or Android app is installed. They don't change the APK.
 
+### <a id="device-build_identity"></a>Report a Quest headset as the Android device
+
+The app's Java code sees a Quest headset's Android identity instead of Lepton's.
+
+- `device.build_identity` · also for 2D apps
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Options:** `model`: str, default `quest3` — Headset the app's Android identity matches.
+- **Source:** [patches/frame/build_identity.py](../src/frameport/patches/frame/build_identity.py)
+
+> The app's Java code sees a Quest headset's android.os.Build identity (manufacturer Oculus, model, device and hardware name) instead of Lepton's (Valve, Lepton, unknown). For apps that pick features or content by headset. Native code and Android itself still see Lepton. Experimental.
+
 ### <a id="device-config_sync"></a>Keep the game's saved resolution in step
 
 Keeps the resolution the game saves in step with the headset's picture size (else the picture is shifted, with black borders, after a render resolution change).
@@ -3018,6 +3100,7 @@ Choose the headset identity the game sees; Quest 3 is the default.
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Quest 3 hardware is closest to Steam Frame: report Quest 3 by default.
 - **Options:** `model`: str, default empty — Headset model reported to the game.
+- **Catalog games (1):** YouTube VR.
 - **Suggested by launch-test signatures:**
   - `quest2-headset-identity` (info): OVRPlugin sees OVRPort's Quest 2 identity.
 - **Source:** [patches/frame/headset_model.py](../src/frameport/patches/frame/headset_model.py)
@@ -3042,11 +3125,24 @@ Lets apps that start as a 2D panel (e.g. YouTube) switch into VR for 360° video
 - `device.hybrid_app` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** YouTube VR.
 - **Suggested by launch-test signatures:**
   - `hybrid-feature-missing` (warning): The app stays in its 2D panel because it can't find a Quest system feature it checks before switching into VR (360° videos, full screen). "Hybrid app: allow the switch into VR" declares that feature for the app.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Horizon OS "hybrid apps" start as a 2D panel and switch into VR for some content (e.g. YouTube's 360° videos and full screen). Before the switch the app checks that the system has the feature oculus.software.vr.app.hybrid; the Frame's Android doesn't, so the app stays in its panel ("Missing hybrid app system feature" in its log). This declares the feature in the app's container (a permissions file mounted by FramePort's Podman wrapper; the APK isn't changed). Whether the app's VR part then works on the Frame depends on the app (GitHub #484). Applied with Update on Frame.
+
+### <a id="device-keep_keystore"></a>Keep sign-ins after updates
+
+Keeps the app signed in after an update on the Frame (e.g. YouTube showed only a spinner until you signed in again).
+
+- `device.keep_keystore` · also for 2D apps
+- **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** YouTube VR.
+- **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
+
+> Lepton starts an app's Android system data afresh whenever its APK changes (every update on the Frame). That deletes the keys Android's keystore holds for the app, while the app's own data stays. Apps that encrypt a saved sign-in with such a key then can't read it (e.g. YouTube: an endless spinner instead of the home feed until the user signs out and in again). FramePort's Podman wrapper keeps a copy of the app's key files next to its data and puts them back after an update. The APK isn't changed. Applied with Update on Frame.
 
 ### <a id="device-language"></a>Game language
 
@@ -3124,7 +3220,7 @@ Lets typing reach this app from Steam's on-screen keyboard or your PC's keyboard
 - **Suggested (on):** The app opens a flat launcher that starts its VR part (…): Lepton runs VR apps headless, so the launcher is only seen in a shown Android window.
 - **Suggested (on):** Hybrid app (oculus.software.vr.app.hybrid): it starts as a 2D panel, which is only seen in a shown Android window.
 - **Suggested (on):** App with text fields: key presses only reach a shown Android window.
-- **Catalog games (159):** 10 Seconds, &lt;RUNNER&gt;, AFFECTED: The Manor, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports and 151 more.
+- **Catalog games (160):** 10 Seconds, &lt;RUNNER&gt;, AFFECTED: The Manor, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports and 152 more.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Lepton runs VR apps headless: their Android window is never shown, so it never gets keyboard focus and no key press (Steam's on-screen keyboard, a USB/Bluetooth keyboard, Type on Frame) reaches the app's text fields. With Lepton's lepton-show-flatscreen marker the window is shown (behind the VR view, which keeps working) and Steam's keyboard opens for a selected text field. Steam lists the shown window as "Gamescope" (the Frame's compositor). While the game runs, FramePort turns off SteamVR's automatic theater mode for game windows: it put the Android window in front of the player with the controllers as a mouse pointer, and the game got no controller input. The window stays a page of the game in the dashboard. Pairs with "Make Unity text fields work without a system keyboard". Apps that open a flat launcher before their VR part (for example Xelee or WiiCompiled, whose launchers pick the game) need the window too: headless, the launcher is never seen and the VR part never starts. For those, theater mode stays on, so the launcher is in front of you; once the VR part runs, close the dashboard with the controller's button if it opened on the window.

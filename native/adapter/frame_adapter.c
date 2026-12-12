@@ -109,6 +109,7 @@ static int hide_space_warp = 0;
 // emulate XR_FB_space_warp for games that refuse to start without it (OutRun Quest VR, #336): space_warp.c
 static int space_warp_emul = 0;
 static int sw_enabled;                // the app enabled XR_FB_space_warp with space_warp_emul on
+static int emulate_thread_settings;  // the app enabled XR_KHR_android_thread_settings, which FrameBridge stubs
 static int sw_runtime_has_extension;  // the runtime offers XR_FB_space_warp itself
 static uint32_t runtime_eye_width, runtime_eye_height;  // the runtime's recommended eye size (before scale)
 static int strip_color_bias = 0;
@@ -429,6 +430,8 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateInstance(const XrInstanceCreateInfo *info
         if (supported) names[kept++] = ext;
         else if (space_warp_emul && !strcmp(ext, XR_FB_SPACE_WARP_EXTENSION_NAME)) {
             // emulated entirely by FrameBridge (no runtime function belongs to it)
+        } else if (surface_emul && !strcmp(ext, "XR_KHR_android_surface_swapchain")) {
+            LOG("surface_emul: enabling emulated %s", ext);
         } else if (!strcmp(ext, XR_FB_COLOR_SPACE_EXTENSION_NAME)) {
             requested_color_space = 1;
         } else if (scene_emul && is_scene_extension(ext)) {
@@ -441,6 +444,9 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateInstance(const XrInstanceCreateInfo *info
         } else if (passthrough_emul && !strcmp(ext, "XR_FB_passthrough")) {
             emulate_passthrough = 1;
             LOG("emulating XR_FB_passthrough with alpha-blended environment");
+        } else if (!strcmp(ext, "XR_KHR_android_thread_settings")) {
+            emulate_thread_settings = 1;
+            LOG("emulating %s (thread hints accepted, not applied)", ext);
         } else LOG("dropped unsupported extension %s", ext);
     }
     if (chained && !enabled) {
@@ -448,6 +454,20 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateInstance(const XrInstanceCreateInfo *info
         LOG("added %s", "XR_KHR_android_create_instance");
     }
     int frame_enabled = quest_buttons_extensions(available, available_count, names, &kept);
+    {   // XR_EXT_render_model depends on XR_EXT_uuid. Some Android clients (including
+        // YouTube VR's Impress renderer) omit the dependency even though SteamVR enforces it.
+        int render_model = 0, uuid = 0, uuid_offered = 0;
+        for (uint32_t i = 0; i < kept; ++i) {
+            render_model |= !strcmp(names[i], "XR_EXT_render_model");
+            uuid |= !strcmp(names[i], "XR_EXT_uuid");
+        }
+        for (uint32_t i = 0; available && i < available_count; ++i)
+            uuid_offered |= !strcmp(available[i].extensionName, "XR_EXT_uuid");
+        if (render_model && !uuid && uuid_offered) {
+            names[kept++] = "XR_EXT_uuid";
+            LOG("added XR_EXT_uuid (required by XR_EXT_render_model)");
+        }
+    }
     {   // no graphics API extension at all: Meta's runtime still accepts a GLES session, the Frame's doesn't
         // (Lambda1VR's TBXR enables only XR_EXT_local_floor). Add GLES, which every such app uses, if offered.
         int graphics = 0, gles_offered = 0;
@@ -1098,10 +1118,59 @@ static PFN_xrVoidFunction passthrough_emulation(const char *name) {
     return NULL;
 }
 
+// XR_KHR_android_thread_settings: Quest apps ask for it, and some (YouTube VR) abort when it is missing; the Frame
+// runtime does not offer it. FrameBridge offers it and accepts the hint without changing thread scheduling.
+static XRAPI_ATTR XrResult XRAPI_CALL emu_set_thread(XrSession session, int32_t type, uint32_t tid) {
+    static int logged;
+    if (logged++ < 8) LOG("thread_settings: thread %u type %d accepted (no scheduling change)", tid, (int)type);
+    (void)session;
+    return XR_SUCCESS;
+}
+
+// layer_debug: each function name the app looks up, once (shows which extension paths an app takes, e.g. whether
+// it ever resolves xrCreatePassthroughFB).
+static void layer_debug_lookup(const char *name) {
+    static char seen[320][64];
+    static int count;
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    if (!layer_debug || !name) return;
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < count; ++i)
+        if (!strncmp(seen[i], name, sizeof(seen[i]) - 1)) { pthread_mutex_unlock(&lock); return; }
+    if (count < (int)(sizeof(seen) / sizeof(seen[0]))) snprintf(seen[count++], sizeof(seen[0]), "%s", name);
+    pthread_mutex_unlock(&lock);
+    LOG("layer_debug: lookup %s", name);
+}
+
+// layer_debug: the environment blend modes the runtime offers the app.
+static PFN_xrEnumerateEnvironmentBlendModes debug_next_blend_modes;
+static XRAPI_ATTR XrResult XRAPI_CALL debug_blend_modes(XrInstance instance, XrSystemId system,
+        XrViewConfigurationType view, uint32_t capacity, uint32_t *count, XrEnvironmentBlendMode *modes) {
+    XrResult result = debug_next_blend_modes(instance, system, view, capacity, count, modes);
+    if (XR_SUCCEEDED(result) && modes && count) {
+        char text[96];
+        size_t used = 0;
+        text[0] = 0;
+        for (uint32_t i = 0; i < *count && used < sizeof(text) - 12; ++i)
+            used += (size_t)snprintf(text + used, sizeof(text) - used, " %d", (int)modes[i]);
+        LOG("layer_debug: environment blend modes for view configuration %d:%s", (int)view, text);
+    }
+    return result;
+}
+
 XRAPI_ATTR XrResult XRAPI_CALL xrGetSystemProperties(XrInstance instance, XrSystemId system,
         XrSystemProperties *properties) {
     PFN_xrGetSystemProperties fn = (PFN_xrGetSystemProperties)lookup(instance, "xrGetSystemProperties");
     if (!fn) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    if (layer_debug && properties) {
+        char text[160];
+        size_t used = 0;
+        text[0] = 0;
+        for (const XrBaseOutStructure *p = (const XrBaseOutStructure *)properties->next; p && used < sizeof(text) - 16;
+             p = p->next)
+            used += (size_t)snprintf(text + used, sizeof(text) - used, " %d", (int)p->type);
+        LOG("layer_debug: xrGetSystemProperties asks for:%s", used ? text : " (nothing chained)");
+    }
     XrResult result = fn(instance, system, properties);
     result = sw_properties_retry(fn, instance, system, properties, result);
     if (XR_SUCCEEDED(result)) sw_properties(instance, system, properties);
@@ -2523,22 +2592,24 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEnumerateInstanceExtensionProperties(const char
     if (!fn) return XR_ERROR_INITIALIZATION_FAILED;
     if (!count || (capacity && !properties)) return XR_ERROR_VALIDATION_FAILURE;
     if ((!foveation_fix && !hide_fb_foveation && !hide_space_warp && !passthrough_emul && !scene_emul && !controller_models &&
-         !fb_color_space && !space_warp_emul) || layer)
+         !fb_color_space && !space_warp_emul && !surface_emul) || layer)
         return fn(layer, capacity, count, properties);
 
     uint32_t total = 0;
     XrResult result = fn(layer, 0, &total, NULL);
     if (XR_FAILED(result)) return result;
-    XrExtensionProperties *all = calloc(total + 2 + SCENE_EXTENSION_COUNT, sizeof(*all));
+    XrExtensionProperties *all = calloc(total + 3 + SCENE_EXTENSION_COUNT, sizeof(*all));
     if (!all) return XR_ERROR_OUT_OF_MEMORY;
     for (uint32_t i = 0; i < total; ++i) all[i].type = XR_TYPE_EXTENSION_PROPERTIES;
     result = fn(layer, total, &total, all);
     if (XR_FAILED(result)) { free(all); return result; }
 
-    int has_color_space = 0;
+    int has_color_space = 0, has_surface_swapchain = 0, has_thread_settings = 0;
     uint32_t kept = 0;
     for (uint32_t i = 0; i < total; ++i) {
         if (!strcmp(all[i].extensionName, XR_FB_COLOR_SPACE_EXTENSION_NAME)) has_color_space = 1;
+        if (!strcmp(all[i].extensionName, "XR_KHR_android_surface_swapchain")) has_surface_swapchain = 1;
+        if (!strcmp(all[i].extensionName, "XR_KHR_android_thread_settings")) has_thread_settings = 1;
         if (!strcmp(all[i].extensionName, "XR_FB_passthrough")) runtime_has_fb_passthrough = 1;
         if (!strcmp(all[i].extensionName, XR_FB_RENDER_MODEL_EXTENSION_NAME)) runtime_has_render_model = 1;
         if (!strcmp(all[i].extensionName, XR_FB_SPACE_WARP_EXTENSION_NAME)) sw_runtime_has_extension = 1;
@@ -2578,6 +2649,18 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEnumerateInstanceExtensionProperties(const char
     }
     if (fb_color_space && !has_color_space) {
         XrExtensionProperties fake = {XR_TYPE_EXTENSION_PROPERTIES, NULL, XR_FB_COLOR_SPACE_EXTENSION_NAME, 3};
+        if (properties && kept < capacity) properties[kept] = fake;
+        ++kept;
+    }
+    if (!has_thread_settings) {
+        XrExtensionProperties fake = {XR_TYPE_EXTENSION_PROPERTIES, NULL, "XR_KHR_android_thread_settings",
+                                      6};
+        if (properties && kept < capacity) properties[kept] = fake;
+        ++kept;
+    }
+    if (surface_emul && !has_surface_swapchain) {
+        XrExtensionProperties fake = {XR_TYPE_EXTENSION_PROPERTIES, NULL,
+                                      "XR_KHR_android_surface_swapchain", 4};
         if (properties && kept < capacity) properties[kept] = fake;
         ++kept;
     }
@@ -2716,6 +2799,19 @@ XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(XrInstance instance, const 
             runtime_time_to_timespec = (PFN_xrConvertTimeToTimespecTimeKHR)real;
             *function = (PFN_xrVoidFunction)emu_time_to_timespec;
         }
+        return XR_SUCCESS;
+    }
+    layer_debug_lookup(name);
+    if (layer_debug && !strcmp(name, "xrEnumerateEnvironmentBlendModes")) {
+        PFN_xrVoidFunction real = NULL;
+        if (XR_SUCCEEDED(next_gipa(instance, name, &real)) && real) {
+            debug_next_blend_modes = (PFN_xrEnumerateEnvironmentBlendModes)real;
+            *function = (PFN_xrVoidFunction)debug_blend_modes;
+            return XR_SUCCESS;
+        }
+    }
+    if (emulate_thread_settings && !strcmp(name, "xrSetAndroidApplicationThreadKHR")) {
+        *function = (PFN_xrVoidFunction)emu_set_thread;
         return XR_SUCCESS;
     }
     PFN_xrVoidFunction emulated = passthrough_emulation(name);
