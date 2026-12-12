@@ -126,7 +126,7 @@ def main():
     parser.add_argument("--lepton-root", type=Path, required=True)
     parser.add_argument("--experimental-8k", action="store_true",
                         help="optional build: software AV1 (dav1d) and VP9 listed up to 8K, written to "
-                             "artifacts/hevc-8k-experimental; never installed by FramePort")
+                             "artifacts/hevc-8k-experimental; installed only by `frameport youtube-8k on`")
     args = parser.parse_args()
     ndk_root = args.ndk.resolve()
     if not any(line.strip() == f"Pkg.Revision = {NDK_REVISION}"

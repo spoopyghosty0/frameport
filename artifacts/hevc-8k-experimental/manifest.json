@@ -1,0 +1,22 @@
+{
+  "revision": 19,
+  "runtime_sha256": "456e912c75cd389abcf6a63bc80e2a53bdc334371d00b200c93680388ae955e2",
+  "files": {
+    "libstagefrighthw.so": "d08b5cc9f4f30e9a57aa90806c50f089ab05d570c1965a153f953ce72be7f950",
+    "podman.py": "529ea35d5d82474afe9e09ad1216d269317f56dd24a05fb100fced52b7b4dbca",
+    "media_codecs_frameport.xml": "abea046994b91b4ad31afa583db2fef6caf0c6844033b13c746bbbf4095b6529",
+    "COPYING.FFmpeg": "d37beb0cb32130e1e39c2aa8aa0d732f7965ac6a040ce654a6c97066162148fe"
+  },
+  "codecs": [
+    "video/hevc",
+    "video/avc",
+    "video/x-vnd.on2.vp9",
+    "video/av01"
+  ],
+  "build": {
+    "ndk_revision": "27.2.12479018",
+    "ffmpeg_source_sha256": "733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1",
+    "dav1d_source_sha256": "401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21",
+    "experimental": "8k"
+  }
+}

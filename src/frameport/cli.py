@@ -322,6 +322,29 @@ def catalog_update():
         typer.echo(f"  skipped triage signature {sid}: {why}")
 
 
+@app.command("youtube-8k")
+def youtube_8k(action: str = typer.Argument(..., help="on, off or status (codec-on / codec-off: only the codec)"),
+               frame: Optional[str] = typer.Option(None, help=FRAME_HELP)):
+    """YouTube VR's optional 8K mode (experimental): the 8K patch, a YouTube update and the 8K video codec, which
+    every game on the Frame shares. YouTube VR must be installed first."""
+    from . import youtube8k as y8
+
+    if action not in ("on", "off", "status", "codec-on", "codec-off"):
+        raise typer.BadParameter("on, off, status, codec-on or codec-off")
+    if action != "status" and not library.game(y8.YOUTUBE):
+        raise typer.BadParameter(f"{y8.YOUTUBE} isn't in the library: add and install YouTube VR first")
+    target = _target(frame)
+    if action == "status":
+        typer.echo(y8.describe(target.frame.agent("video_codec_status", ensure=False)))
+        return
+    typer.echo(y8.switch(action in ("on", "codec-on"), target, printing_reporter(False),
+                         codec_only=action.startswith("codec-")))
+    if action == "on":
+        typer.echo("8K is on. Start YouTube VR on the Frame; 8K videos offer 4320p in the quality menu.")
+    elif action == "off":
+        typer.echo("8K is off. YouTube VR is back to the normal setup (up to 4K60).")
+
+
 @app.command("link-updates")
 def link_updates(install: bool = typer.Option(False, "--install", help="download the updates and install them on "
                                                                       "the Frame (asks first unless --yes)"),

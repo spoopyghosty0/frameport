@@ -276,8 +276,10 @@ output buffer (`waits in/out`). On the Frame a 7680x4320 AV1 picture took about 
 
 ## Experimental 8K (`build.py --experimental-8k`)
 
-An optional build, never FramePort's default codec: FramePort installs only
-`artifacts/hevc`. This build writes `artifacts/hevc-8k-experimental` and adds:
+An optional build, never FramePort's default codec: FramePort installs
+`artifacts/hevc`, and this one only when the user turns on YouTube VR's 8K mode
+(`frameport youtube-8k on`, or YouTube VR's menu: On the Frame, YouTube 8K).
+This build writes `artifacts/hevc-8k-experimental` and adds:
 
 - `OMX.frameport.av1.decoder` (`video/av01`, AV1 Main 8-bit). Up to 4K it is
   decoded in software by dav1d 1.5.1 (BSD 2-Clause, source checksum pinned in

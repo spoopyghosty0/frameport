@@ -24,6 +24,11 @@ df5200334da33d91c2a5c47ec31657c51704a62c352f74c914076af605fe17d2  ./arm64-v8a/li
 6fd59e6c6e533c0a17204e4f12adaf992ffa6cf58d6280aa9b37ca7ba20299d4  ./dex/browser-handoff.dex
 b1f7d794405726e7c52eb1aedb631d804f9e4444b4f3a67ba82ba941ca5dff91  ./dex/horizon-platform-stub.dex
 1871eae093432d277da4bc751bf5f3269dfcf11f9168260b0c3caadb0dedb19d  ./dex/oculusos-stubs.dex
+d37beb0cb32130e1e39c2aa8aa0d732f7965ac6a040ce654a6c97066162148fe  ./hevc-8k-experimental/COPYING.FFmpeg
+d08b5cc9f4f30e9a57aa90806c50f089ab05d570c1965a153f953ce72be7f950  ./hevc-8k-experimental/libstagefrighthw.so
+d28fc6f7795c6bc3479d8ee9c1edf503f75b8ea74ee2d85e899ed11ba3e2c98b  ./hevc-8k-experimental/manifest.json
+abea046994b91b4ad31afa583db2fef6caf0c6844033b13c746bbbf4095b6529  ./hevc-8k-experimental/media_codecs_frameport.xml
+529ea35d5d82474afe9e09ad1216d269317f56dd24a05fb100fced52b7b4dbca  ./hevc-8k-experimental/podman.py.txt
 b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe  ./hevc/COPYING.FFmpeg
 76f77af3cdab1ed75a3585c5bf89f1048eadca984cf9edf8e7c11490f5132f7c  ./hevc/libstagefrighthw.so
 8fc27f382183621bff6d4e098080e5745f9e1ac8976a39da6dd2c9db6f32dbb8  ./hevc/manifest.json

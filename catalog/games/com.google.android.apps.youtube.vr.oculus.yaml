@@ -8,8 +8,9 @@ details: 'YouTube''s flat panel normally hands over to its immersive (Impress) a
   during that hand-off while the hardware decoder was playing VP9, so the app starts in immersive view and VP9 is
   always decoded in software. Impress draws its panels through virtual displays that Android 11 sizes 1x1 until
   their size changes (frame.impress_view_display_size); the same patch draws 1.92''s home page inside the scene
-  instead of on its own OpenXR layer, which needs Meta''s composition-layer depth test. Optional, off by default: an 8K build (AV1 on the hardware
-  decoder) with device.build_identity and frame.youtube_8k_list plus the experimental 8K video codec.'
+  instead of on its own OpenXR layer, which needs Meta''s composition-layer depth test. Optional, off by default:
+  8K (AV1 on the hardware decoder), turned on in YouTube VR''s menu (On the Frame, YouTube 8K) or with
+  `frameport youtube-8k on`: frame.youtube_8k_list plus the experimental 8K video codec.'
 tested_version: 1.88.10, 1.92.11
 engine: Other
 xr: OpenXR

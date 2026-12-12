@@ -109,6 +109,8 @@ def menu_sections(g: dict, st: MenuState, act: Callable[[str], Callable]) -> lis
         frame.append((tr("Add videos and files"), ft.Icons.VIDEO_LIBRARY_OUTLINED, act("files")))
     if st.movable and st.on_frame and not job:
         frame.append((tr("Move to…"), ft.Icons.DRIVE_FILE_MOVE_ROUNDED, act("move")))
+    if g.get("package") == "com.google.android.apps.youtube.vr.oculus" and st.on_frame and st.connected and not job:
+        frame.append((tr("YouTube 8K (experimental)…"), ft.Icons.HIGH_QUALITY_ROUNDED, act("youtube_8k")))
 
     saves: list = []  # GitHub discussion #352: Steam doesn't sync Quest games' saves
     if st.saves and not job:

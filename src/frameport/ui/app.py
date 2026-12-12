@@ -1232,6 +1232,7 @@ class FramePortApp:
             "report": lambda e: self.report_problem_dialog(pkg),
             "move": lambda e: self.move_game(pkg),
             "update_app": lambda e: self.update_app_only(pkg),
+            "youtube_8k": lambda e: self.youtube_8k(pkg),
             "new_apk": lambda e: self.page.run_task(self.update_with_apk, pkg),
             "new_version": lambda e: self.page.run_task(self.update_with_version, pkg),
             "check_link": lambda e: self._update_from_link([pkg]),
@@ -1663,6 +1664,40 @@ class FramePortApp:
             actions=[C.ghost(tr("Cancel"), on_click=pick(lambda e: self.page.pop_dialog())),
                      C.primary(tr("Update app"), on_click=pick(lambda e: (self.page.pop_dialog(),
                                                                          self._submit_install(pkg, apk_only=True))))]))
+
+    def youtube_8k(self, pkg: str) -> None:
+        """Game menu "YouTube 8K (experimental)…" (YouTube VR only): the 8K patch and 8K video codec on or off."""
+        from .. import youtube8k
+
+        if self.jobs.busy_with(pkg) or not self.target:
+            return
+        try:
+            on = youtube8k.is_on(self.target.frame)
+        except Exception:  # an older agent or a dropped connection: offer both
+            on = None
+        pick = C.one_choice()
+
+        def start(turn_on: bool):
+            def run(job: Job):
+                return youtube8k.switch(turn_on, self._target_for("frame"), job.reporter)
+            self.page.pop_dialog()
+            self.submit(tr("Turning 8K on for YouTube VR") if turn_on else tr("Turning 8K off for YouTube VR"), run,
+                        pkg, "install", open_panel=True)
+
+        actions = [C.ghost(tr("Cancel"), on_click=pick(lambda e: self.page.pop_dialog()))]
+        if on is not True:
+            actions.append(C.primary(tr("Turn on 8K"), on_click=pick(lambda e: start(True))))
+        if on is not False:
+            actions.append(C.primary(tr("Turn off 8K"), on_click=pick(lambda e: start(False))))
+        self.page.show_dialog(C.dialog(
+            tr("YouTube 8K (experimental)"), modal=True, size="s",
+            content=C.body(tr("8K is {state}. Turning it on updates YouTube VR with the 8K patch and replaces "
+                              "FramePort's video codec on the Frame with an 8K build that decodes AV1 on the Frame's "
+                              "hardware decoder. Every app FramePort installs uses this codec, so the change can "
+                              "affect other apps too. Some 8K videos stutter. Turning it off puts back the normal "
+                              "setup (up to 4K60). Either way takes a few minutes.").format(
+                state=tr("on") if on else tr("off") if on is False else tr("unknown"))),
+            on_dismiss=pick(lambda e: None), actions=actions))
 
     async def update_with_apk(self, pkg: str) -> None:
         """Game menu "Update with a newer APK…" (GitHub #161): pick the new APK; the game keeps its name, art and
