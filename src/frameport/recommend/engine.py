@@ -94,6 +94,12 @@ def suggest(analysis: Analysis, use_catalog: bool = True, pick: str = "") -> Rec
             if entry.foveation_test:
                 recipe.patches["device.foveation"]["test"] = True
             recipe.reasons["device.foveation"] = why
+        if entry.headset_model and "device.headset_model" not in entry.frame_remove:
+            recipe.patches["device.headset_model"] = {"model": entry.headset_model}
+            recipe.reasons["device.headset_model"] = why
+        for pid, params in entry.device_params.items():  # settings of the device toggles (e.g. swap A and B)
+            if pid in recipe.patches and isinstance(params, dict):
+                recipe.patches[pid] = {**recipe.patches[pid], **params}
         recipe.alt_patches = list(entry.alt_overport)
         recipe.use_alt = entry.use_alt
         if _a32_predates_bridge(analysis, entry) and "frame.a32_bridge" in recipe.patches:

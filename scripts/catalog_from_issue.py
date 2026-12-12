@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from frameport.recommend.catalog import CatalogEntry, to_yaml  # noqa: E402
+from frameport.recommend.catalog import CatalogEntry, needed_min_app, to_yaml  # noqa: E402
 
 PKG_RE = re.compile(r"^(rift\.[a-z0-9_]{1,80}|[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){1,8})$")
 STATUSES = {"works", "issues", "unsupported", "unknown"}
@@ -25,7 +25,7 @@ LIST_FIELDS = {"overport_extra", "overport_remove", "alt_overport", "frame", "fr
                "device"}
 # FramePort's own patch ids must exist (OVRPort's are listed by its CLI at runtime, so not checked here)
 OWN_PATCH_FIELDS = ("frame", "frame_remove", "pcvr", "pcvr_remove", "device")
-DICT_FIELDS = {"adapter", "device_files", "config_sync", "lepton_env", "proton_env", "verified"}
+DICT_FIELDS = {"adapter", "device_files", "config_sync", "lepton_env", "proton_env", "verified", "device_params"}
 ID_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,80}$")
 
 
@@ -81,7 +81,17 @@ def validate(d: dict) -> CatalogEntry:
         for path in (d.get(k) or {}):
             if not isinstance(path, str) or path.startswith("/") or ".." in Path(path).parts:
                 raise Invalid(f"{k}: bad path {path!r}")
+    for pid, params in (d.get("device_params") or {}).items():
+        if pid not in (d.get("device") or []) or not isinstance(params, dict):
+            raise Invalid(f"device_params: {pid!r} must be a toggle of the device list with a mapping of settings")
+    if d.get("headset_model"):
+        from frameport.patches.frame.headset_model import MODELS
+
+        if d["headset_model"] not in MODELS:
+            raise Invalid(f"unknown headset_model {d['headset_model']!r} (one of {', '.join(k for k in MODELS if k)})")
     d = {k: v for k, v in d.items() if k != "origin"}
+    if needed_min_app(d):  # a field older apps don't know: the entry is for this FramePort on (catalog.FIELD_MIN_APP)
+        d["min_app"] = needed_min_app(d)
     return CatalogEntry.from_dict(d, "bundled")
 
 

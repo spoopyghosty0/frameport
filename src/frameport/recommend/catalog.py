@@ -40,6 +40,9 @@ class CatalogEntry:
     frame: list[str] = field(default_factory=list)
     frame_remove: list[str] = field(default_factory=list)
     device: list[str] = field(default_factory=list)  # device.* toggles, e.g. device.text_input_window
+    # settings of those toggles that differ from their defaults, e.g. {device.steam_gamepad: {swap_ab: true}}
+    device_params: dict = field(default_factory=dict)
+    headset_model: str = ""  # device.headset_model: quest3s / questpro / quest2 (empty = FramePort's default, Quest 3)
     adapter: dict = field(default_factory=dict)
     device_files: dict = field(default_factory=dict)
     # device.config_sync: settings file (relative to files/) -> {setting: w | h | expression of the eye-buffer size}
@@ -136,7 +139,20 @@ def remote_enabled() -> bool:
 # catalog fields that the engine turns into a patch of the recipe: the patch must exist in this app too
 FIELD_PATCHES = {"foveation": "device.foveation", "lepton_env": "device.lepton_env", "device_files": "device.files",
                  "config_sync": "device.config_sync", "shared_folder": "device.shared_folder",
-                 "proton_env": "pcvr.proton_env", "proton_tool": "pcvr.proton_tool"}
+                 "proton_env": "pcvr.proton_env", "proton_tool": "pcvr.proton_tool",
+                 "headset_model": "device.headset_model"}
+# recipe fields newer than the oldest app versions in use: an entry with one needs this FramePort (older apps skip it
+# as an unknown field anyway; min_app says why). entry_from_library and scripts/catalog_from_issue.py set min_app.
+FIELD_MIN_APP = {"headset_model": "1.4.2", "device_params": "1.4.2"}
+
+
+def needed_min_app(entry_dict: dict) -> str:
+    """The oldest FramePort that can use these recipe fields: the entry's own min_app or FIELD_MIN_APP's, the newest."""
+    from ..updates import parse_version
+
+    versions = [str(entry_dict.get("min_app") or "")] + [v for k, v in FIELD_MIN_APP.items() if entry_dict.get(k)]
+    versions = [v for v in versions if v]
+    return max(versions, key=parse_version) if versions else ""
 
 
 def unusable_reason(entry_dict: dict) -> str | None:
@@ -156,9 +172,17 @@ def unusable_reason(entry_dict: dict) -> str | None:
     ids = [i for key in ("overport_extra", "overport_remove", "alt_overport", "frame", "frame_remove", "device",
                          "pcvr", "pcvr_remove") for i in (entry_dict.get(key) or [])]
     ids += [f"adapter.{k}" for k in (entry_dict.get("adapter") or {})]
+    ids += list(entry_dict.get("device_params") or {})
     ids += [patch for field_name, patch in FIELD_PATCHES.items() if entry_dict.get(field_name)]
     missing = [i for i in ids if isinstance(i, str) and i not in known]
-    return f"unknown patch(es) {', '.join(missing)}" if missing else None
+    if missing:
+        return f"unknown patch(es) {', '.join(missing)}"
+    if entry_dict.get("headset_model"):
+        from ..patches.frame.headset_model import MODELS
+
+        if entry_dict["headset_model"] not in MODELS:
+            return f"unknown headset model {entry_dict['headset_model']}"
+    return None
 
 
 def _remote_index_path() -> Path:
@@ -474,13 +498,36 @@ def save_user_entry(entry: CatalogEntry) -> Path:
     return path
 
 
-# device.* patches a recipe switches on by id (device.files / device.lepton_env carry their own catalog fields)
+# device.* patches a recipe switches on by id (device.files / device.lepton_env carry their own catalog fields). The
+# engine drops these heuristic suggestions from a catalog recipe that doesn't choose them
 TOGGLED_DEVICE = ("device.text_input_window",)
+# device.* toggles a shared recipe carries ("Share working recipe", GitHub #607/#608); with their non-default settings
+# in device_params. Not the user's own choices for their Frame (language, extra folder)
+EXPORTED_DEVICE = ("device.text_input_window", "device.offline", "device.steam_gamepad", "device.hide_navbar",
+                   "device.hybrid_app", "device.display_mode")
+
+
+def _heuristic_patches(g: dict) -> set[str] | None:
+    """The patches FramePort suggests for the game without any catalog entry (what a catalog recipe is applied on top
+    of), or None when the library entry has no analysis to tell."""
+    from ..core import library
+    from . import engine
+
+    a = g.get("analysis") or {}
+    if not a.get("package"):
+        return None
+    try:
+        return set(engine.suggest(library.analysis_from_dict(a), use_catalog=False).patches)
+    except Exception:  # noqa: BLE001 - a malformed analysis: export as before
+        return None
 
 
 def entry_from_library(g: dict, status: str | None = None, notes: str | None = None,
                        verified: dict | None = None) -> CatalogEntry:
-    """A catalog recipe from a library entry (what "Save as known-good" and "Share working recipe" publish)."""
+    """A catalog recipe from a library entry (what "Save as known-good" and "Share working recipe" publish). It holds
+    everything the engine needs to give this recipe back: patches the heuristic suggestion (no catalog) wouldn't turn
+    on, also default-on ones it suggests only for some games (frame.ovr_org_scoped_id, GitHub #681), suggested ones
+    the recipe turned off (frame_remove), the device toggles and the headset model (#607, #608, #720)."""
     import time
 
     from ..core import library
@@ -513,14 +560,36 @@ def entry_from_library(g: dict, status: str | None = None, notes: str | None = N
             return base.get(p)
         except KeyError:
             return None
-    return CatalogEntry(
+    heuristic = _heuristic_patches(g)
+
+    def suggested(p) -> bool:  # without an analysis: the default-on patches, as before
+        return p in heuristic if heuristic is not None else bool(cat(p) and cat(p).default_on)
+
+    def removable(p) -> bool:
+        """A suggested patch the recipe turned off that the catalog recipe would keep (the engine drops the other
+        suggestions a recipe doesn't choose itself)."""
+        c = cat(p)
+        if c is None or p in r.patches or p in TOGGLED_DEVICE:
+            return False
+        return p.startswith("adapter.") or c.category == "device" or (c.category == "frame" and c.default_on)
+    device = [p for p in r.patches if p in EXPORTED_DEVICE]
+    device_params = {}
+    for p in device:
+        defaults = {prm.key: prm.default for prm in getattr(cat(p), "params", None) or []}
+        changed = {k: v for k, v in (r.patches.get(p) or {}).items() if k in defaults and v != defaults[k]}
+        if changed:
+            device_params[p] = changed
+    headset = str(r.params("device.headset_model").get("model") or "") if "device.headset_model" in r.patches else ""
+    entry = CatalogEntry(
         **common, as_is=r.as_is,
         overport_extra=[p for p in r.patches
                         if (c := cat(p)) and c.category == "overport" and p not in DEFAULT_OVERPORT],
         overport_remove=[p for p in DEFAULT_OVERPORT if p not in r.patches],
         alt_overport=r.alt_patches, use_alt=r.use_alt,
-        frame=[p for p in r.patches if (c := cat(p)) and c.category == "frame" and not c.default_on],
-        device=[p for p in r.patches if p in TOGGLED_DEVICE],
+        frame=[p for p in r.patches if (c := cat(p)) and c.category == "frame"
+               and (not c.default_on or not suggested(p))],
+        frame_remove=sorted(p for p in (heuristic or ()) if removable(p)),
+        device=device, device_params=device_params, headset_model=headset,
         adapter={p.split(".", 1)[1]: v.get("value") for p, v in r.patches.items() if p.startswith("adapter.")},
         device_files=r.params("device.files").get("files", {}),
         config_sync=r.params("device.config_sync").get("files", {}),
@@ -528,6 +597,8 @@ def entry_from_library(g: dict, status: str | None = None, notes: str | None = N
         foveation=r.params("device.foveation").get("mode") or "",
         foveation_radius=float(r.params("device.foveation").get("radius") or 0),
         foveation_test=bool(r.params("device.foveation").get("test", False)))
+    entry.min_app = needed_min_app(entry.to_dict())
+    return entry
 
 
 def generic_source_hint(name: str) -> str:
