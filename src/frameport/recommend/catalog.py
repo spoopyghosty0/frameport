@@ -548,6 +548,7 @@ def merge_conflicts(package: str) -> list[str]:
     from ..patches import base
 
     load()
+    base.load_all()  # the GUI can render the game page before anything registered the patches
     out = []
     for key in _conflicts.get(package) or []:
         if len(key) == 2 and key[0] in (*_PAIRED, *_SETS, "device_params") and key[1] in base.REGISTRY:
