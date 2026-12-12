@@ -245,6 +245,11 @@ static void *late_begin(void *arg) {  // another thread begins the waited frame 
     wb_after_begin(S, XR_SUCCESS);
     return NULL;
 }
+static void *game_thread_wait(void *arg) {  // Unreal's GameThread: waits, never begins (GitHub #626)
+    (void)arg;
+    wb_before_wait(S);
+    return NULL;
+}
 int main(void) {
     // pipelined engine: the next wait comes before the render thread began the last frame, which it then does
     wb_after_wait(S, XR_SUCCESS, 1000);
@@ -254,7 +259,17 @@ int main(void) {
     pthread_join(t, NULL);
     CHECK(begins == 0 && ends == 0);
     CHECK(!wb_begin_swallow(S));
-    // FNaF's splash: a second wait on the thread that would begin the frame: closed without layers, then answered
+    // Unreal + OVRPlugin (Maestro, Tetris Effect): the GameThread waits while the RHI thread (here: main, which began
+    // a frame) is late with its begin. The GameThread never began a frame: it must not end one (SteamVR's GL binding
+    // throws in xrEndFrame there), however long the begin takes
+    wb_after_begin(S, XR_SUCCESS);  // main = the frame thread from now on
+    wb_after_wait(S, XR_SUCCESS, 1500);
+    pthread_create(&t, NULL, game_thread_wait, NULL);
+    pthread_join(t, NULL);
+    CHECK(begins == 0 && ends == 0);
+    wb_after_begin(S, XR_SUCCESS);  // the RHI thread's late begin goes to the runtime as usual
+    CHECK(!wb_begin_swallow(S));
+    // FNaF's splash: a second wait on the thread that begins frames: closed without layers, then answered
     wb_after_wait(S, XR_SUCCESS, 2000);
     wb_before_wait(S);
     CHECK(begins == 1 && ends == 1 && end_time == 2000 && end_layers == 0);
@@ -286,6 +301,7 @@ def test_wait_balance_closes_a_frame_nobody_begins(tmp_path):
     out = _run_c(tmp_path, WAIT_HARNESS, "-I", str(INC), "-Wno-missing-field-initializers")
     assert out.stdout.strip() == "ok"
     assert out.stderr.count("wait_balance: xrWaitFrame while the frame waited before was never begun") == 1
+    assert out.stderr.count("this xrWaitFrame comes from a thread that never began a frame") == 2  # both waits off it
 
 
 def test_wait_balance_is_wired():
@@ -546,6 +562,11 @@ TRIAGE_LINES = {
     "wait-frame-stale": [
         "11-08 23:27:49.680  1006  1153 I OVRPlugin: Warning : CompositorOpenXR::Update called for frame 7 outside of "
         "frame bounds"],
+    "wait-balance-end-off-thread": [
+        "11-14 02:58:28.485  1377  1377 F DEBUG   :       #12 pc 00000000006205d8  /data/steamvr/runtime/bin/androidarm64/"
+        "vrclient.so (sxr_wrap_xrEndFrame(XrSession_T*, XrFrameEndInfo const*)+76) (BuildId: bd2a)\n"
+        "11-14 02:58:28.486  1377  1377 F DEBUG   :       #13 pc 0000000000028794  /data/app/~~X==/io.doublejack.maestro-S==/"
+        "lib/arm64/libopenxr_loader_generic.so (xrWaitFrame+812)"],
     "perf-settings-unsupported": [
         "10-26 01:17:42.116  1259  1310 E OutRunQuest: CPU performance: -7",
         "E flycast : rend/vr/xr_host.cpp:181 E[RENDERER]: XR: setPerformanceLevel(session, "
@@ -563,6 +584,11 @@ TRIAGE_LINES = {
         "arvr\\projects\\integrations\\OVRPlugin\\Src\\Util\\CompositorOpenXR.cpp:17853"],
 }
 NOT_MATCHED = {
+    "wait-balance-end-off-thread": [  # a thread blocked in the runtime's wait (any tombstone lists it)
+        "F DEBUG   :       #03 pc 0000000000698000  /data/steamvr/runtime/bin/androidarm64/vrclient.so "
+        "(CSxrSession::WaitFrame(XrFrameWaitInfo const*, XrFrameState*)+100)\n"
+        "F DEBUG   :       #04 pc 0000000000028600  /data/app/~~X==/a.b-S==/lib/arm64/libopenxr_loader_generic.so "
+        "(xrWaitFrame+300)"],
     "perf-settings-unsupported": ["I AudioStreamBuilder: device = 0, sessionId = -1, perfMode = 12, callback: ON",
                                   "I FrameBridge: perf_settings: CPU level 3 accepted without effect"],
     "projection-views-same-pose": [
@@ -582,3 +608,4 @@ def test_triage_signatures():
     assert sigs["perf-settings-unsupported"]["suggest"] == ["adapter.perf_settings_emul"]
     assert sigs["no-rgba8-swapchain-format"]["suggest"] == ["adapter.unorm_formats"]
     assert sigs["projection-views-same-pose"]["suggest"] == ["adapter.eye_pose_fix"]
+    assert sigs["wait-balance-end-off-thread"]["suggest"] == ["adapter.wait_balance=0"]

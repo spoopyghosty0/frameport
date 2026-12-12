@@ -271,7 +271,9 @@ SETTINGS = [
      "example FNaF Help Wanted, GitHub #135). When no thread begins that frame within 100 ms, FrameBridge begins "
      "it and "
      "ends it without layers, then lets the wait go on; the game's own late xrBeginFrame/xrEndFrame for it are "
-     "answered without the runtime. Acts only in a state that would otherwise hang."),
+     "answered without the runtime. Only a thread that has begun frames itself closes one: a wait on another "
+     "thread (Unreal's GameThread, GitHub #626) is left to the game's frame thread. Acts only in a state that would "
+     "otherwise hang."),
     ("swap_eyes", "int", 0, "Swap eyes", "Swap left/right views (diagnostic)."),
     ("strip_depth", "int", 0, "Strip depth layers", "Remove XR_KHR_composition_layer_depth chains (diagnostic)."),
     ("mutable_fix", "int", 0, "Mutable swapchain fix", "Experimental Vulkan mutable-format workaround."),

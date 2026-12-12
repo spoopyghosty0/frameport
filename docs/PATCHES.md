@@ -548,6 +548,7 @@ Runs a 32-bit game (Gear VR, Oculus Go, early Quest) on the Frame, which only ru
 - **Suggested (on):** 32-bit-only game: the Frame can't run 32-bit ARM code, the bridge translates it.
 - **Catalog games (9):** AFFECTED: The Manor, First Contact, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods, Shadow Point, Sports Scramble (Santa Cruz) and 1 more.
 - **Suggested by launch-test signatures:**
+  - `a32-default-swapchain` (fatal): The 32-bit game crashed on its first frame in the 32-bit bridge, which took VrApi's built-in black or loading-icon layer for a picture of the game (for example Smash Hit VR Remastered).
   - `a32-jit-overflow` (fatal): The 32-bit bridge's translator stopped the game on a long run of instructions it hands to its interpreter, for example OpenSSL's ARMv8 SHA-1 code in Pinball FX2 VR.
   - `a32-video-ndk` (error): A 32-bit game on the bridge can't play its videos through Unity's video player (Ghost Giant's intro stays black).
   - `no-arm64` (fatal): 32-bit-only APK (e.g. a Gear VR or Oculus Go game).
@@ -2908,10 +2909,11 @@ Stops games from hanging at their logo because they wait for a new frame without
   - Game settings → Troubleshooting → "Unstick games at their logo" (advanced).
 - **Catalog games (2):** Maestro, TetrisEffect.
 - **Suggested by launch-test signatures:**
+  - `wait-balance-end-off-thread` (fatal): The game crashed when one of its frames came late (a loading hitch), because "Unstick games at their logo" (FramePort 1.4.1) ended that frame from the wrong thread.
   - `wait-frame-stale` (fatal): The game stops at its logo without ever showing frames.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> OpenXR lets xrWaitFrame block until the frame waited before it has begun; the Frame's runtime does, forever. Unreal's Oculus splash screen waits for a new frame while the one waited before was never begun (OVRPlugin: "CompositorOpenXR::Update called for frame N outside of frame bounds"), and the game hung at its logo (for example FNaF Help Wanted, GitHub #135). When no thread begins that frame within 100 ms, FrameBridge begins it and ends it without layers, then lets the wait go on; the game's own late xrBeginFrame/xrEndFrame for it are answered without the runtime. Acts only in a state that would otherwise hang.
+> OpenXR lets xrWaitFrame block until the frame waited before it has begun; the Frame's runtime does, forever. Unreal's Oculus splash screen waits for a new frame while the one waited before was never begun (OVRPlugin: "CompositorOpenXR::Update called for frame N outside of frame bounds"), and the game hung at its logo (for example FNaF Help Wanted, GitHub #135). When no thread begins that frame within 100 ms, FrameBridge begins it and ends it without layers, then lets the wait go on; the game's own late xrBeginFrame/xrEndFrame for it are answered without the runtime. Only a thread that has begun frames itself closes one: a wait on another thread (Unreal's GameThread, GitHub #626) is left to the game's frame thread. Acts only in a state that would otherwise hang.
 
 ### <a id="adapter-zink_shader_dump"></a>OpenGL ES shader dump (diagnostics)
 

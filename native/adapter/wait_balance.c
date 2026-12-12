@@ -13,6 +13,16 @@
 // stale wait's predicted display time, straight at the runtime, and the wait goes on. FrameBridge then owes the game
 // one frame: a later xrBeginFrame that finds no waited frame (the late begin of the frame it closed) is answered
 // XR_SUCCESS without the runtime, and so is its xrEndFrame, so waits and begins stay paired at the runtime.
+//
+// Only a thread that has begun frames itself closes one (GitHub #626/#642/#650). OpenXR lets xrWaitFrame run on
+// another thread than xrBeginFrame/xrEndFrame, and Unreal + OVRPlugin games do exactly that: the GameThread waits
+// (FOculusHMD::StartGameFrame_GameThread) while the render/RHI thread begins and ends frames with the graphics
+// context. A loading hitch there leaves the waited frame unbegun for more than WB_GRACE_NS, which is normal pipelining,
+// not a hang: the RHI thread begins it later. Ending a frame from the GameThread then runs the runtime's frame
+// submission on a thread without the graphics context and next to the app's own frame thread: SteamVR's GL binding
+// throws in IXrBinding::PreEndFrame and the game dies (SIGSEGV in the GameThread under
+// libopenxr_loader_generic.so xrWaitFrame). FNaF's splash waits on the render thread, which began the frames before:
+// that wait is still unstuck. A wait on a thread that never began a frame just blocks as the runtime decides.
 // Uses wait_balance, frame_open, active_instance, lookup and LOG.
 
 #ifndef WB_GRACE_NS
@@ -26,6 +36,8 @@ static int wb_debt;            // frames FrameBridge closed for the game: its la
 static int wb_swallowed_open;  // such a begin was answered: its xrEndFrame is too
 static XrTime wb_stale_time;   // the waited frame's predicted display time
 static int wb_closed;          // frames closed so far (log)
+static int wb_skipped;         // stale waits left alone: the waiting thread never began a frame (log)
+static __thread int wb_begins_here;  // this thread has begun frames of the game (its frame thread)
 
 static int64_t wb_now_ns(void) {
     struct timespec t;
@@ -39,6 +51,15 @@ static void wb_before_wait(XrSession session) {
     int stale = session == wb_session && wb_pending > 0 && !frame_open;
     pthread_mutex_unlock(&wb_lock);
     if (!stale) return;
+    if (!wb_begins_here) {  // not the frame thread: its frame thread begins the frame when it gets there
+        pthread_mutex_lock(&wb_lock);
+        int n = ++wb_skipped;
+        pthread_mutex_unlock(&wb_lock);
+        if (n <= 3)
+            LOG("wait_balance: the frame waited before is not begun yet; this xrWaitFrame comes from a thread that "
+                "never began a frame: left to the game's frame thread");
+        return;
+    }
     int64_t deadline = wb_now_ns() + WB_GRACE_NS;
     struct timespec step = {0, 1000000};
     for (;;) {  // another thread may still begin it
@@ -53,6 +74,10 @@ static void wb_before_wait(XrSession session) {
     PFN_xrEndFrame end = (PFN_xrEndFrame)lookup(active_instance, "xrEndFrame");
     if (!begin || !end) return;
     pthread_mutex_lock(&wb_lock);
+    if (!(session == wb_session && wb_pending > 0 && !frame_open)) {  // begun meanwhile
+        pthread_mutex_unlock(&wb_lock);
+        return;
+    }
     XrFrameBeginInfo begin_info = {XR_TYPE_FRAME_BEGIN_INFO, NULL};
     XrResult rb = begin(session, &begin_info), re = XR_ERROR_CALL_ORDER_INVALID;
     if (XR_SUCCEEDED(rb)) {
@@ -86,6 +111,7 @@ static int wb_begin_swallow(XrSession session) {
     pthread_mutex_lock(&wb_lock);
     int swallow = session == wb_session && wb_debt > 0 && wb_pending == 0;
     if (swallow) {
+        wb_begins_here = 1;
         --wb_debt;
         wb_swallowed_open = 1;
     }
@@ -95,6 +121,7 @@ static int wb_begin_swallow(XrSession session) {
 
 static void wb_after_begin(XrSession session, XrResult result) {
     if (!wait_balance || !XR_SUCCEEDED(result)) return;
+    wb_begins_here = 1;
     pthread_mutex_lock(&wb_lock);
     if (session == wb_session && wb_pending > 0) --wb_pending;
     pthread_mutex_unlock(&wb_lock);

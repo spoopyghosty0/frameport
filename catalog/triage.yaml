@@ -1026,6 +1026,17 @@ signatures:
       the frame it waited for before was never started, and the Frame's runtime then waits forever (a Quest's
       doesn't). FrameBridge can close the forgotten frame itself (on by default since this was found).
     suggest: [adapter.wait_balance]
+  - id: wait-balance-end-off-thread
+    # GitHub #626/#642 (Maestro), #650 (Tetris Effect): 1.4.1's wait_balance ended a late frame from Unreal's GameThread
+    # (its xrWaitFrame), SteamVR's GL binding threw in IXrBinding::PreEndFrame and the GameThread died (SIGSEGV)
+    pattern: 'xrEndFrame[^\n]*\n(?:[^\n]*\n){0,2}?[^\n]*libopenxr_loader_generic\.so \(xrWaitFrame\+\d+\)'
+    severity: fatal
+    diagnosis: The game crashed when one of its frames came late (a loading hitch), because "Unstick games at their
+      logo" (FramePort 1.4.1) ended that frame from the wrong thread. Newer FramePort versions only do that on the
+      game's own frame thread; update FramePort and press Update on Frame, or turn "Unstick games at their logo" off
+      for this game.
+    suggest: [adapter.wait_balance=0]
+    supersedes: [native-crash]
   - id: gl-upload-into-runtime-texture
     # GitHub #441/#502: JKXR's cinematics stayed black; with MESA_DEBUG every frame's upload hit SteamVR's 16x16 GL
     # texture that its interop left bound inside the first xrEndFrame
