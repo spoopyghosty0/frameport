@@ -311,17 +311,39 @@ def java_cmd(*args: str) -> list[str]:
     return [str(java), "-Djava.awt.headless=true", *args]
 
 
+def _c_utf8_available() -> bool:
+    """glibc has C.UTF-8 built in since 2.35; older ones (and their distros) install it as a locale folder; other C
+    libraries (musl) always accept it."""
+    try:
+        name, _, version = (os.confstr("CS_GNU_LIBC_VERSION") or "").partition(" ")
+    except (AttributeError, ValueError, OSError):
+        name, version = "", ""
+    if name != "glibc":
+        return True
+    try:
+        if tuple(int(x) for x in version.split(".")[:2]) >= (2, 35):
+            return True
+    except ValueError:
+        pass
+    return any(Path("/usr/lib/locale", d).is_dir() for d in ("C.utf8", "C.UTF-8"))
+
+
 def java_env(environ=None) -> dict | None:
-    """Linux: an environment with a UTF-8 locale when the inherited one isn't (None: inherit it). Java decodes its
-    arguments with the locale's charset, so under C/POSIX (FramePort on the Frame) `LEGO® Bricktales/x.apk` reached
-    OVRPort as `LEGO?? Bricktales/x.apk` and the build failed (GitHub #487). glibc has C.UTF-8 built in."""
+    """Linux: an environment with the C.UTF-8 locale for Java (None: inherit it). Java decodes its arguments and file
+    names with the locale's charset, so under C/POSIX (FramePort on the Frame) `LEGO® Bricktales/x.apk` reached
+    OVRPort as `LEGO?? Bricktales/x.apk` (GitHub #487). An inherited UTF-8 locale isn't trusted either: one that isn't
+    installed (LANG=cs_CZ.UTF-8 without the generated locale) makes Java fall back to ASCII too (`Sta??en??` for
+    `Stažené`, GitHub #743). Java's messages are English anyway. macOS and Windows: Java uses UTF-8 / the wide API
+    for paths there whatever the locale."""
     if not sys.platform.startswith("linux"):
         return None
     environ = dict(os.environ if environ is None else environ)
-    locale = environ.get("LC_ALL") or environ.get("LC_CTYPE") or environ.get("LANG") or ""
-    if "utf-8" in locale.lower() or "utf8" in locale.lower():
-        return None
-    environ["LC_ALL"] = "C.UTF-8"
+    if not _c_utf8_available():
+        locale = environ.get("LC_ALL") or environ.get("LC_CTYPE") or environ.get("LANG") or ""
+        if "utf-8" in locale.lower() or "utf8" in locale.lower():
+            return None  # an old glibc without C.UTF-8: the inherited UTF-8 locale is the best there is
+    environ["LC_ALL"] = environ["LANG"] = "C.UTF-8"
+    environ.pop("LC_CTYPE", None)
     return environ
 
 
