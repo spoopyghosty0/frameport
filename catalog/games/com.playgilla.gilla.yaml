@@ -1,0 +1,8 @@
+package: com.playgilla.gilla
+title: Gilla
+status: unsupported
+notes: 'Stops at "This headset runs test software": the game checks Meta''s licence (get_is_viewer_entitled) and device
+  integrity, which only a Quest with Meta''s services passes. FramePort doesn''t bypass these checks.'
+verified:
+  date: '2026-12-12'
+  issue: 683

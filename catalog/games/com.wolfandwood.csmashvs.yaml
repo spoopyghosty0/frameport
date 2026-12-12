@@ -1,0 +1,31 @@
+package: com.wolfandwood.csmashvs
+title: C-Smash VRS
+status: works
+notes: The headless launch test fails; the game starts in the headset after Lepton is up (it takes a while). Needs FramePort
+  1.4.2 (answers Meta's app version check, GitHub 503).
+tested_version: 1.2.0.7
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_runtime_msaa_off
+- frame.hw_video_decode
+- frame.unity_gl_shim
+- frame.ovr_app_version
+device:
+- device.text_input_window
+adapter:
+  controller_models: 1
+  haptic_fix: 1
+  fixed_resolution: 1
+verified:
+  date: '2026-11-13'
+  known_good_sha256: 384d027341b460da04e977b5eebf5e1cbc8c466a000cfc8a97d1d689ba2c8411
+  app: 1.4.2.dev753
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 636
+source_hint: C-Smash VRS
+min_app: 1.4.2

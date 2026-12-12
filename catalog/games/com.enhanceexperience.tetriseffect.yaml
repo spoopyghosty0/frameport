@@ -7,6 +7,8 @@ engine: Unreal
 xr: VrApi
 alt_overport:
 - patch_remove_unreal_force_quit
+adapter:
+  wait_balance: 0  # 1.4.1 crash when it ends a late frame (GitHub 626)
 verified:
   date: '2026-10-05'
   known_good_sha256: 9ea10027ad8b7aefba8c14f23575c9cbbcaf3b38d12b971ea9c06635721b23c1
@@ -16,3 +18,4 @@ verified:
   agent: 48
   issue: 45
 source_hint: tetriseffect
+updated: '2026-12-12'

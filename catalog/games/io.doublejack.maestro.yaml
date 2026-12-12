@@ -10,6 +10,7 @@ frame:
 - frame.unreal_skip_obb_check
 - frame.hw_video_decode
 adapter:
+  wait_balance: 0  # 1.4.1 crash when it ends a late frame (GitHub 626)
   haptic_fix: 1
 verified:
   date: '2026-10-15'
@@ -20,3 +21,4 @@ verified:
   agent: 88
   issue: 316
 source_hint: io.doublejack.maestro
+updated: '2026-12-12'

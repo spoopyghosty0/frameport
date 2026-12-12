@@ -623,8 +623,9 @@ signatures:
   - id: meta-org-scoped-id-wait
     # OVRPort's ovr_User_GetOrgScopedID returns request id 0 and Meta's wrapper logs "Request failed." with a stack
     # that names no game code. Eleven Table Tennis (GitHub #452) logs its platform start just before: its
-    # <BuildIdentity>b__0 asks for the id ~0.3 s after "[META.FUN] in meta platform HandlePlatformInitialization"
-    pattern: 'meta platform HandlePlatformInitialization[\s\S]{0,3000}?An unknown error occurred\. Request failed\.'
+    # <BuildIdentity>b__0 asks for the id ~0.3 s after "[META.FUN] in meta platform HandlePlatformInitialization".
+    # Home Sports / Merlin's Chess (GitHub 702, 741) log the stack with GetOrgScopedId right after the failure.
+    pattern: '(?:meta platform HandlePlatformInitialization[\s\S]{0,3000}?An unknown error occurred\. Request failed\.|An unknown error occurred\. Request failed\.[\s\S]{0,800}?GetOrgScopedId)'
     severity: error
     diagnosis: The game waits on its loading screen for Meta's org-scoped user id, which OVRPort's platform library
       never answers. The patch answers that request with a fixed id derived from the game's user id.

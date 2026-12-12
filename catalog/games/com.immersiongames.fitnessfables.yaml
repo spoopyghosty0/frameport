@@ -1,0 +1,25 @@
+package: com.immersiongames.fitnessfables
+title: Fitness Fables
+status: works
+notes: Played the first mission without issue. Needs the org-scoped user id answer (stuck on "logging in as User" without
+  it, GitHub 667).
+tested_version: Q.1761
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.ovr_org_scoped_id
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-22'
+  known_good_sha256: 8a00f07bbc34401864314be3dd71b07c936a0d22b1826afa886cae05b30bfc92
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 681
+source_hint: Fitness Fables

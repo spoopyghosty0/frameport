@@ -1,0 +1,27 @@
+package: com.rustltd.h3vr2
+title: Hot Dogs, Horseshoes & Hand Grenades 2
+status: works
+notes: Needs the game's content files (footlong.*.hdog, ~2.5 GB, from Android/obb/com.rustltd.h3vr2 on the Quest, same game
+  version as the APK) in a folder named com.rustltd.h3vr2 (or obb/) next to the APK; without them it stays at the logos.
+  Loading the campaign (Facility) sometimes hangs the GPU; starting again gets past it.
+tested_version: 20261130D
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.hw_video_decode
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  fixed_resolution: 1
+verified:
+  date: '2026-12-04'
+  known_good_sha256: c1ad6d075750241b1a13682b6a7fbc99d263d7838e2206afcf9b24810a6438ea
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261125.6132624'
+  agent: 129
+  issue: 723
+source_hint: Hot Dogs, Horseshoes & Hand Grenades 2

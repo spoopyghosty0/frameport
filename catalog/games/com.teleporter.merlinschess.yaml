@@ -1,0 +1,25 @@
+package: com.teleporter.merlinschess
+title: Merlin's Chess
+status: unknown
+tested_version: v0.1.59.0c.p
+engine: Unity
+xr: OpenXR
+frame:
+- frame.vivox_audio_route
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+- frame.ovr_org_scoped_id
+device:
+- device.text_input_window
+adapter:
+  controller_models: 1
+  haptic_fix: 1
+verified:
+  date: '2026-12-10'
+  known_good_sha256: 17831a581be00d1812ae8f6de9a84a544689d722c03de324f28f443a86890fa2
+  issue: 741
+source_hint: Merlin's Chess
+notes: Waits for Meta's org-scoped user id (GetOrgScopedIdAsync) without frame.ovr_org_scoped_id. Not yet confirmed in the
+  headset (GitHub 741).
+updated: '2026-12-12'

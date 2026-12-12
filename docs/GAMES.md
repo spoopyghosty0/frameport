@@ -44,6 +44,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | BodyCombat | Quest | ✅ Works |  |
 | BONELAB | Quest | ✅ Works |  |
 | Breathedge VR | Quest | ✅ Works |  |
+| C-Smash VRS | Quest | ✅ Works |  |
 | Carve Snowboarding | Quest | ✅ Works |  |
 | Caves | Quest | ✅ Works |  |
 | Cities: VR | Quest | ✅ Works |  |
@@ -78,6 +79,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Espire 2 | Quest | ✅ Works |  |
 | Eye of the Temple | Quest | ✅ Works |  |
 | First Contact | Quest | ✅ Works |  |
+| Fitness Fables | Quest | ✅ Works |  |
 | FrenzyVR | Quest | ✅ Works |  |
 | Fruit Ninja | Quest | ✅ Works |  |
 | Fruit Salon | Quest | ✅ Works |  |
@@ -91,6 +93,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | HeroBound 2 | Quest | ✅ Works |  |
 | HeroBound: First Steps | Quest | ✅ Works |  |
 | Hitstream | Quest | ✅ Works |  |
+| Hot Dogs, Horseshoes & Hand Grenades 2 | Quest | ✅ Works |  |
 | Hungry Dragon | Quest | ✅ Works |  |
 | Hungry Shark Evolution | Quest | ✅ Works |  |
 | I Am Cat | Quest | ✅ Works |  |
@@ -248,6 +251,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | GoldenEye VR | Quest | ⚠️ Works with issues | Sound works (from the second start on some setups). |
 | HardBullet | Quest | ⚠️ Works with issues | Loading screens (a cube overlay) are missing or corrupted up to FramePort 1.2.1; cube_quads (next release) shows them as six panels, not confirmed in the hea… |
 | Homeworld: Vast Reaches | Quest | ⚠️ Works with issues | The game starts but after selecting to start a new game it seems to crash. |
+| Just Dance VR | Quest | ⚠️ Works with issues | Plays; frame.justdance_local_save keeps progress between starts (quit with Exit game). |
 | Lawn Mowing Simulator VR | Quest | ⚠️ Works with issues | Left eye textures flicker only when mowing in specific areas. |
 | MacacoVR | Quest | ⚠️ Works with issues | 2d loading screens are glitchy, otherwise main gameplay is fine |
 | Majora's Mask VR | Quest | ⚠️ Works with issues | Audio on the file select screen sounds crunchy. |
@@ -279,6 +283,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Breachers | Quest | ❌ Doesn't run | Online-only multiplayer that needs Meta's online services, which aren't available on the Frame. |
 | Deadly Delivery | Quest | ❌ Doesn't run | Quits after Meta's entitlement check fails: it needs Meta's online services. |
 | Espire 1: VR Operative (Quest Edition) | Quest | ❌ Doesn't run | Mesa GL driver crash during texture upload. |
+| Gilla | Quest | ❌ Doesn't run | Stops at "This headset runs test software": the game checks Meta's licence (get_is_viewer_entitled) and device integrity, which only a Quest with Meta's serv… |
 | GOLF+ | Quest | ❌ Doesn't run | Black screen. |
 | HITMAN 3 VR: Reloaded | Quest | ❌ Doesn't run | Vulkan driver crash (freedreno), even without Valve layers. |
 | PianoVision | Quest | ❌ Doesn't run | Starts, but needs camera hand tracking (Android games on the Frame only get hands built from the controllers) and USB MIDI from a piano, which the Frame's An… |

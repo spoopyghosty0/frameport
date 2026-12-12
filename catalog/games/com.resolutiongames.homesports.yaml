@@ -1,0 +1,30 @@
+package: com.resolutiongames.homesports
+title: Home Sports
+status: unknown
+tested_version: 1.2.30089-release
+engine: Unity
+xr: OpenXR
+overport_extra:
+- patch_force_passthrough
+frame:
+- frame.meta_permissions
+- frame.vivox_audio_route
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+- frame.oculusos
+- frame.ovr_org_scoped_id
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  scene_emul: 1
+verified:
+  date: '2026-11-28'
+  known_good_sha256: d1b523f5a84f14c91253ac4719aa43794030f9b85877ad4a23f3380cbdf61ba2
+  issue: 702
+source_hint: Home Sports
+notes: Waits for Meta's org-scoped user id without frame.ovr_org_scoped_id. Signing in to Resolution Games' own server needs
+  a Meta account token the Frame can't provide, so online parts may stay unavailable. Not yet confirmed in the headset (GitHub
+  702).
+updated: '2026-12-12'
