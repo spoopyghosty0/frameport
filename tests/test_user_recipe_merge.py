@@ -1,4 +1,5 @@
 """A user's saved recipe takes later catalog fixes without losing the user's own changes (GitHub #440, #480)."""
+import pytest
 import yaml
 
 from frameport.recommend import catalog
@@ -50,6 +51,13 @@ def test_legacy_user_recipe_only_gets_additions_after_a_newer_catalog_entry():
     merged, conflicts = catalog.user_recipe(user, newer, None)
     assert merged.frame == ["frame.nodebug", "frame.unity_no_msaa"] and merged.adapter == {"scale": 1.4, "fov": 2}
     assert merged.shared_folder == {"game": "a.b", "folder": "X"} and not conflicts
+
+
+@pytest.fixture(autouse=True)
+def _fresh_catalog_after():
+    """The tests below point the catalog at a temporary folder; drop that cache so later tests see the real one."""
+    yield
+    catalog._cache = None
 
 
 def _bundled(tmp_path, monkeypatch, **kw):
