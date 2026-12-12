@@ -414,6 +414,22 @@ class GameView:
                     C.ghost(tr("Not now"), on_click=dismiss),
                 ], spacing=T.S2, run_spacing=T.S2, wrap=True),
             ], spacing=T.S2), "info", ft.Icons.VOLUNTEER_ACTIVISM_OUTLINED))
+        conflicts = catalog.merge_conflicts(pkg) if recipe.source == "catalog (user)" else []
+        if conflicts:
+            # the catalog changed settings the user's saved recipe changed too: theirs were kept (GitHub #440/#480)
+            def keep_mine(e):
+                catalog.keep_user_entry(pkg)
+                self.app.render()
+            out.append(C.callout(ft.Column([
+                C.body(tr("FramePort's tested recipe for this game was updated. Its other changes were added to your "
+                          "saved recipe, but your own choice was kept for: {items}.").format(
+                              items=", ".join(conflicts)), T.TEXT),
+                ft.Row([
+                    C.secondary(tr("Use the tested recipe…"), ft.Icons.AUTO_FIX_HIGH_ROUNDED,
+                                lambda e: self.app.reset_recipe(pkg)),
+                    C.ghost(tr("Keep mine"), on_click=keep_mine),
+                ], spacing=T.S2, run_spacing=T.S2, wrap=True),
+            ], spacing=T.S2), "info", ft.Icons.NEW_RELEASES_OUTLINED))
         if g.get("catalog_update") and recipe.source == "user":
             def take_update(e):
                 from ... import pipeline

@@ -1263,8 +1263,10 @@ def set_recipe(package: str, recipe: Recipe) -> None:
 
 def reset_recipe(package: str) -> Recipe:
     """Back to the suggested recipe (catalog or heuristics) for the game's analysis (Quest and Rift alike). A recipe
-    chosen from another game's catalog entry is let go too."""
+    chosen from another game's catalog entry is let go too, and so is the user's own saved recipe for the game (kept
+    aside in the user data, GitHub #440/#480: the reset brought the saved copy back instead of the catalog's)."""
     entry = library.game(package)
+    catalog.discard_user_entry(package)
     recipe = engine.suggest(library.analysis_from_dict(entry["analysis"]))
     set_recipe(package, recipe)
     return recipe

@@ -223,13 +223,15 @@ HELP: dict[str, str] = _Translated({
     "frame_agent": "A small helper FramePort runs on the Frame for installs, launch tests and Steam entries. "
                    "FramePort updates it by itself.",
     # ---- sharing / diagnostics
-    "reset_recipe": "Goes back to the recipe FramePort suggests for this game (the tested one if there is one). Your "
-                    "own changes to patches and settings are lost; the Frame's copy changes at its next update.",
+    "reset_recipe": "Goes back to the recipe FramePort suggests for this game (the tested one from FramePort's "
+                    "catalog if there is one), also when you saved your own as known-good. Your own changes to "
+                    "patches and settings are lost; the Frame's copy changes at its next update.",
     "pick_recipe": "Uses the tested recipe of a game in FramePort's catalog for this one, also when it isn't this "
                    "game's own entry (for example a copy with another package name). The recipe follows that entry's "
                    "later fixes; Reset to suggested recipe goes back to this game's own suggestion.",
-    "save_recipe": "Keeps this recipe as a tested one on this PC: FramePort suggests it for this game from now on, "
-                   "also after Reset to suggested recipe.",
+    "save_recipe": "Keeps this recipe as a tested one on this PC: FramePort suggests it for this game from now on. "
+                   "Later fixes to the game's catalog recipe are added where you didn't change the same setting; "
+                   "Reset to suggested recipe lets your recipe go.",
     "share_config": "Opens a prefilled GitHub issue with this game's recipe, so it can become a built-in recipe for "
                     "everyone. You review and submit it in your browser; no game files are sent.",
     "diag_bundle": "A zip with FramePort's logs, the game's recipe and the Frame's details, without game files. "

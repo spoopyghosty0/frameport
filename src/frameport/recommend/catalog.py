@@ -366,10 +366,12 @@ def _load_remote() -> dict[str, CatalogEntry]:
 
 
 _cache: dict[str, CatalogEntry] | None = None
+_maintained: dict[str, CatalogEntry] = {}  # bundled/remote entries, also those a user recipe stands in for
+_conflicts: dict[str, list[tuple]] = {}  # package -> items of the user's recipe that kept the user's value
 
 
 def load(refresh: bool = False) -> dict[str, CatalogEntry]:
-    global _cache
+    global _cache, _maintained, _conflicts
     if _cache is None or refresh:
         entries = _load_dir(catalog_dir() / "games", "bundled")
         _skipped.clear()
@@ -377,9 +379,13 @@ def load(refresh: bool = False) -> dict[str, CatalogEntry]:
             # main is normally ahead of the bundled copy; a source checkout or dev build may be ahead of main
             if pkg not in entries or _when(e) >= _when(entries[pkg]):
                 entries[pkg] = e
+        maintained = dict(entries)
+        conflicts = {}
         for pkg, e in _load_dir(user_catalog_dir(), "user").items():
-            if not _newer(entries.get(pkg), e):  # the user's own recipe, unless a maintained one was verified later
-                entries[pkg] = e
+            entries[pkg], found = user_recipe(e, maintained.get(pkg), _load_base(pkg))
+            if found:
+                conflicts[pkg] = found
+        _maintained, _conflicts = maintained, conflicts
         _cache = entries
     return _cache
 
@@ -394,6 +400,193 @@ def _newer(maintained: CatalogEntry | None, user: CatalogEntry) -> bool:
         return False
     when = max(str(maintained.updated or ""), str(maintained.verified.get("date") or ""))
     return when > str(user.verified.get("date") or "")
+
+
+# ---------------------------------------------------------------------------------- the user's own recipes
+# A user's saved recipe ("Save as known-good", "Share working recipe") stands in for the game's catalog entry. With it
+# FramePort remembers the catalog entry it was based on (<user data>/catalog/base/<package>.yaml); when the catalog
+# entry changes later, the user's recipe is merged with it item by item (a patch, a setting, a field): the catalog's
+# changes come in where the user kept the old value, the user's own changes stay, and where both changed the same
+# item differently the user's value stays and the game page says so (GitHub #440, #480).
+# A recipe saved before FramePort remembered the base (no base file): only when the catalog entry was updated or
+# verified after the user's save, the catalog's patches and settings the user's recipe doesn't mention at all are
+# added; nothing the recipe sets is changed (whether the user chose it can't be told).
+
+# switched on in the first list, off (removed) in the second: one item per patch id
+_PAIRED = {"overport_extra": "overport_remove", "frame": "frame_remove", "pcvr": "pcvr_remove"}
+_SETS = ("device", "alt_overport")
+_MAPS = ("adapter", "device_files", "config_sync", "lepton_env", "proton_env", "device_params")
+# the user's own record of their test: never taken from the catalog
+_OWN = ("package", "origin", "verified", "tested_version", "source_hint", "updated", "min_app", "kind")
+_MISSING = object()
+
+
+def _scalar_fields() -> list[str]:
+    paired = set(_PAIRED) | set(_PAIRED.values())
+    return [k for k in CatalogEntry.__dataclass_fields__
+            if k not in paired and k not in _SETS and k not in _MAPS and k not in _OWN]
+
+
+def _items(e: CatalogEntry) -> dict[tuple, object]:
+    out: dict[tuple, object] = {}
+    for on, off in _PAIRED.items():
+        for pid in getattr(e, on) or []:
+            out[(on, pid)] = "on"
+        for pid in getattr(e, off) or []:
+            out[(on, pid)] = "off"
+    for name in _SETS:
+        for pid in getattr(e, name) or []:
+            out[(name, pid)] = True
+    for name in _MAPS:
+        for key, value in (getattr(e, name) or {}).items():
+            out[(name, key)] = value
+    for name in _scalar_fields():
+        value = getattr(e, name)
+        if value not in (None, "", [], {}, False, 0, 0.0) and not (name == "kind" and value == "quest"):
+            out[(name,)] = value
+    return out
+
+
+def _from_items(user: CatalogEntry, items: dict[tuple, object]) -> CatalogEntry:
+    import dataclasses
+
+    d = {k: getattr(user, k) for k in _OWN if k != "origin"}
+    for on, off in _PAIRED.items():
+        d[on] = [k[1] for k, v in items.items() if k[0] == on and v == "on"]
+        d[off] = [k[1] for k, v in items.items() if k[0] == on and v == "off"]
+    for name in _SETS:
+        d[name] = [k[1] for k, v in items.items() if k[0] == name and v]
+    for name in _MAPS:
+        d[name] = {k[1]: v for k, v in items.items() if k[0] == name}
+    fields = CatalogEntry.__dataclass_fields__
+    for name in _scalar_fields():
+        f = fields[name]
+        default = f.default_factory() if f.default_factory is not dataclasses.MISSING else f.default  # type: ignore[misc]
+        if default is dataclasses.MISSING:
+            default = ""
+        d[name] = items.get((name,), default)
+    return CatalogEntry.from_dict(d, user.origin)
+
+
+def merge_entries(base: CatalogEntry, user: CatalogEntry, catalog_entry: CatalogEntry
+                  ) -> tuple[CatalogEntry, list[tuple]]:
+    """Three-way merge of a user's recipe with the newer catalog entry (base = the catalog entry the user's recipe was
+    saved over). Returns the merged recipe and the items both changed differently (the user's value kept)."""
+    b, o, t = _items(base), _items(user), _items(catalog_entry)
+    merged, conflicts = {}, []
+    for key in list(dict.fromkeys([*o, *t, *b])):
+        bv, ov, tv = b.get(key, _MISSING), o.get(key, _MISSING), t.get(key, _MISSING)
+        if ov == bv:
+            value = tv  # the user kept it: the catalog's change (or removal) comes in
+        else:
+            value = ov  # the user's own change stays
+            if tv != bv and tv != ov:
+                conflicts.append(key)
+        if value is not _MISSING:
+            merged[key] = value
+    return _from_items(user, merged), conflicts
+
+
+def _add_missing(user: CatalogEntry, catalog_entry: CatalogEntry) -> CatalogEntry:
+    """A user's recipe without a remembered base: the catalog's patches and settings it doesn't mention, added."""
+    o = _items(user)
+    for key, value in _items(catalog_entry).items():
+        o.setdefault(key, value)
+    return _from_items(user, o)
+
+
+def user_recipe(user: CatalogEntry, maintained: CatalogEntry | None, base: CatalogEntry | None
+                ) -> tuple[CatalogEntry, list[tuple]]:
+    """The recipe a user's saved entry gives with the current catalog entry (see above), and its conflicts."""
+    if maintained is None:
+        return user, []
+    if base is not None:
+        if base.rev() == maintained.rev():
+            return user, []
+        return merge_entries(base, user, maintained)
+    if _newer(maintained, user):
+        return _add_missing(user, maintained), []
+    return user, []
+
+
+def _user_dir(name: str) -> Path:
+    path = user_data_dir() / "catalog" / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _load_base(package: str) -> CatalogEntry | None:
+    if not PACKAGE_RE.match(package):
+        return None
+    path = _user_dir("base") / f"{package}.yaml"
+    try:
+        d = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return CatalogEntry.from_dict(d, "bundled") if isinstance(d, dict) else None
+    except (OSError, yaml.YAMLError, TypeError):
+        return None
+
+
+def _write_base(package: str, maintained: CatalogEntry | None) -> None:
+    """Remember the catalog entry a user's recipe was saved over (none yet: an empty one, so a catalog entry that
+    appears later merges in like any change)."""
+    if not PACKAGE_RE.match(package):
+        return
+    d = maintained.to_dict() if maintained is not None else {"package": package, "title": package}
+    (_user_dir("base") / f"{package}.yaml").write_text(
+        yaml.safe_dump(d, sort_keys=False, allow_unicode=True, width=110), encoding="utf-8")
+
+
+def maintained_entry(package: str) -> CatalogEntry | None:
+    """The bundled/remote catalog entry, also when the user's own recipe stands in for it."""
+    load()
+    return _maintained.get(package)
+
+
+def merge_conflicts(package: str) -> list[str]:
+    """What the catalog changed in the game's recipe that the user had changed too (their value kept): readable names
+    of the patches and settings, for the game page's notice. Empty without a user's recipe or conflicts."""
+    from ..patches import base
+
+    load()
+    out = []
+    for key in _conflicts.get(package) or []:
+        if len(key) == 2 and key[0] in (*_PAIRED, *_SETS, "device_params") and key[1] in base.REGISTRY:
+            out.append(base.get(key[1]).title)
+        elif len(key) == 2 and key[0] == "adapter" and f"adapter.{key[1]}" in base.REGISTRY:
+            out.append(base.get(f"adapter.{key[1]}").title)
+        elif len(key) == 2:
+            out.append(f"{key[0].replace('_', ' ')}: {key[1]}")
+        else:
+            out.append(key[0].replace("_", " "))
+    return list(dict.fromkeys(out))
+
+
+def keep_user_entry(package: str) -> None:
+    """Keep the user's recipe as merged now (their values where both changed) and take the current catalog entry as
+    its new base: the notice about the conflicts goes away."""
+    entry = load().get(package)
+    if entry is None or entry.origin != "user":
+        return
+    path = user_catalog_dir() / f"{package}.yaml"
+    path.write_text(to_yaml(entry), encoding="utf-8")
+    _write_base(package, _maintained.get(package))
+    load(refresh=True)
+
+
+def discard_user_entry(package: str) -> bool:
+    """Let go of the user's own recipe for a game ("Reset to suggested recipe"): the catalog entry or the heuristics
+    apply again. The file is moved to <user data>/catalog/discarded, not deleted. True when there was one."""
+    import shutil
+
+    if not PACKAGE_RE.match(package):
+        return False
+    path = user_catalog_dir() / f"{package}.yaml"
+    if not path.exists():
+        return False
+    shutil.move(str(path), str(_user_dir("discarded") / f"{package}.yaml"))
+    (_user_dir("base") / f"{package}.yaml").unlink(missing_ok=True)
+    load(refresh=True)
+    return True
 
 
 def lookup(package: str) -> CatalogEntry | None:
@@ -492,8 +685,11 @@ def search(query: str = "", package: str = "", kind: str = "quest", limit: int =
 
 
 def save_user_entry(entry: CatalogEntry) -> Path:
+    """Save the user's own recipe for a game, with the catalog entry it is saved over (its base for later merges)."""
+    maintained = maintained_entry(entry.package)
     path = user_catalog_dir() / f"{entry.package}.yaml"
     path.write_text(to_yaml(entry), encoding="utf-8")
+    _write_base(entry.package, maintained)
     load(refresh=True)
     return path
 
