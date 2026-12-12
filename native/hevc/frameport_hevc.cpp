@@ -102,7 +102,7 @@ static constexpr uint64_t kSmallVideoPixels=640ull*480;
 // AV1 on Iris: only above 4K (dav1d plays 4K60 in software), and a new Iris AV1
 // session waits until the last one closed at least this long ago. Closing an Iris
 // VP9 session and opening another within a second preceded both kernel faults
-// seen on this Frame (README "VP9 sessions"); YouTube reopens its decoder at
+// seen on a Frame (README "VP9 sessions"); YouTube reopens its decoder at
 // every video and view change.
 static constexpr uint64_t kIrisAv1MinPixels=3840ull*2160;
 static constexpr int64_t kIrisAv1ReopenGapNs=2000000000ll;

@@ -13,6 +13,7 @@ FramePort is GPL-3.0-only (see `LICENSE`). FramePort includes or downloads the f
 | Flet and Flutter (desktop app runtime) | release bundles | Apache-2.0 / BSD-3-Clause |
 | flet-dropzone / desktop_drop (drag-and-drop) | release bundles | Apache-2.0 / MIT |
 | FFmpeg 7.1.1 hardware HEVC wrapper (LGPL configuration, without GPL/nonfree components) | `artifacts/hevc/libstagefrighthw.so`; source/rebuild instructions in `native/hevc/build.py` and `native/hevc/README.md` | LGPL-2.1-or-later (`artifacts/hevc/COPYING.FFmpeg`); unmodified source: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz |
+| FFmpeg 7.1.1 + dav1d 1.5.1, experimental 8K build of the video codec (LGPL configuration, without GPL/nonfree components; installed only by `frameport youtube-8k on`) | `artifacts/hevc-8k-experimental/libstagefrighthw.so`; built with `native/hevc/build.py --experimental-8k` (`native/hevc/README.md`) | LGPL-2.1-or-later and BSD-2-Clause (`artifacts/hevc-8k-experimental/COPYING.FFmpeg`); unmodified sources: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz, https://code.videolan.org/videolan/dav1d |
 | AOSP Android 11 native media/utility headers | `native/hevc/platform/` | Apache-2.0; copyright/license notices retained in the headers |
 | Python packages (paramiko, zeroconf, psutil, pyelftools, capstone, UnityPy, PyYAML, requests, typer, pyaxmlparser, Pillow, cryptography, …) | release bundles | their own licenses (see each package's metadata) |
 
