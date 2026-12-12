@@ -572,6 +572,8 @@ Installed apps find the release themselves (self-update), so the notes are what 
   ^1.1.0"). pyproject `[tool.flet.flutter.pubspec.dependency_overrides] jni = "1.1.0"` fixes it (pinning
   jni_flutter 1.0.4 does not); drop it once Flet's template moves to jni 1.1. A failed tag build publishes nothing:
   delete and re-push the tag on the fixed commit.
+  2026-12-12: jni_flutter 1.1.0 (needs jni ^1.2.0, generated code uses `nonNullPointer`) broke the bundles with
+  the jni 1.1.0 override → also override `jni_flutter = "1.0.4+1"` (the pair that built 1.4.1).
 - macOS runner (2026-10-02): `macos-latest` jobs went unassigned (cancelled after 15 min, no steps); `macos-15`'s Xcode
   16.4 fails a Flutter plugin (`NWPath has no member`); `macos-26` (Xcode 26) builds with `flet build`. The PyInstaller
   fallback (`package.py --pyinstaller`) passes `--yes` so a failed `flet build`'s folder doesn't stop it at a prompt.

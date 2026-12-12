@@ -87,8 +87,11 @@ module = "main"
 # jni_flutter (1.0.4 and 1.0.4+1, 2026-10) generates bindings that require jni ^1.1.0, while Flet's build template pins
 # jni 1.0.0: every bundle failed ("generated bindings expect package:jni ^1.1.0"). jni 1.1 also satisfies bindings
 # made for 1.0 (the check is "same major, at least this minor"). Remove once Flet's template moves to jni 1.1.
+# jni_flutter 1.1.0 (2026-11-18) needs jni ^1.2.0 and generates code that jni 1.1 can't compile (nonNullPointer):
+# keep jni_flutter at the 1.0.4+1 that built 1.4.1 until Flet's template catches up.
 [tool.flet.flutter.pubspec.dependency_overrides]
 jni = "1.1.0"
+jni_flutter = "1.0.4+1"
 
 [tool.flet.macos]
 entitlement."com.apple.security.files.user-selected.read-write" = true
