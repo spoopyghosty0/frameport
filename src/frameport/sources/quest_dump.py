@@ -3,7 +3,9 @@
 Accepted layouts:
   <folder>/<something>.apk [+ <folder>/<package>/ (OBB or raw asset data)]   e.g. common downloader layouts
   <folder>/<package>.apk + <folder>/obb/                                       FramePort/PATCHED output layout
-  <folder>/x.apk + <folder>/obb/<package>/ or Android/obb/<package>/          backups with an obb folder
+  <folder>/x.apk + <folder>/obb/<package>/ or Android/obb/<package>/          backups with an obb folder (any files
+                                                                               in obb/<package>/, e.g. H3VR2's .hdog;
+                                                                               also in the parent or grandparent)
   <game>/apk/x.apk + <game>/obb/<package>/                                     SideQuest-style backups (one game)
   <game>/apk/x.apk + <game>/obb/<files>                                        SideQuest backups with loose OBB + PAKs
   <folder>/x.apk + (main|patch).<versionCode>.<package>.obb anywhere nearby    found by file name (next to the APK,
@@ -141,15 +143,27 @@ def _has_obb(d: Path) -> bool:
     return any(p.suffix.lower() == ".obb" and not is_dir for p, is_dir in _list(d))
 
 
+def _has_files(d: Path) -> bool:
+    """Any file somewhere below d (a folder of empty folders is no data)."""
+    try:
+        return any(files for _, _, files in os.walk(d))
+    except OSError:
+        if _STRICT_READS.get():
+            raise
+        return False
+
+
 def _package_dir_below(d: Path, pkg: str, depth: int, skip: Path | None = None, other_games: bool = False) \
         -> Path | None:
-    """A folder named like the package holding .obb files, at most `depth` levels below d. other_games: skip
-    folders with APKs of their own (a neighbouring game folder, e.g. another version of the same game)."""
+    """A folder named like the package holding .obb files, at most `depth` levels below d; inside an obb folder
+    (Android/obb/<package>/ of a device backup) any files count: some games keep their content there under names of
+    their own (H3VR2's footlong.base.hdog, GitHub #627). other_games: skip folders with APKs of their own (a
+    neighbouring game folder, e.g. another version of the same game)."""
     for sub in _subdirs(d):
         if skip is not None and sub == skip:
             continue
         if sub.name.lower() == pkg.lower():
-            if _has_obb(sub):
+            if _has_obb(sub) or (d.name.lower() in OBB_FOLDERS and _has_files(sub)):
                 return sub
             continue
         if depth > 1 and not (other_games and _has_apks(sub)):
@@ -165,7 +179,8 @@ def _find_data_dir(apk_dir: Path, pkg: str | None) -> Path | None:
       <apk dir>/obb/<package>/ or <apk dir>/obb/  FramePort/PATCHED output, backups with an obb folder
       a <package> folder with .obb files up to 3 levels below the APK's folder (e.g. Android/obb/<package>/) or 2
       below its parent (SideQuest-style backups: <game>/apk/x.apk + <game>/obb/<package>/; the parent's folders
-      with APKs of their own are other games and are skipped).
+      with APKs of their own are other games and are skipped); inside an obb folder any files count
+      Android/obb/<package>/ with any files in the APK's folder, its parent or grandparent (device backups)
     An apk/apks folder belongs to its parent game folder: its sibling obb/ can hold raw assets (e.g. FMOD banks),
     with or without a package subfolder or .obb files. Loose sibling OBBs are selected by version in find_data
     before that folder's extra assets are retained."""
@@ -197,7 +212,37 @@ def _find_data_dir(apk_dir: Path, pkg: str | None) -> Path | None:
     found = _package_dir_below(apk_dir, pkg, 3)
     if found is None and apk_dir.parent != apk_dir:
         found = _package_dir_below(apk_dir.parent, pkg, 2, skip=apk_dir, other_games=True)
+    if found is None:
+        found = next(iter(device_obb_dirs(apk_dir, pkg)), None)
     return found
+
+
+def device_obb_dirs(apk_dir: Path, pkg: str) -> list[Path]:
+    """The package's Android/obb/<package>/ (or obb/<package>/) folders with files in them, in the APK's folder, its
+    parent or grandparent, nearest first: a device backup's data folder, whatever its files are called."""
+    out: list[Path] = []
+    roots = [apk_dir, *list(apk_dir.parents)[:2]]
+    for root in roots:
+        android = _child(root, "Android")
+        for base in (android, root):
+            for obb in (_child(base, name) for name in OBB_FOLDERS) if base else ():
+                inner = _child(obb, pkg) if obb else None
+                if inner is not None and inner not in out and _has_files(inner):
+                    out.append(inner)
+    return out
+
+
+def unused_obb_dirs(apk_dir: Path, pkg: str | None, data_dir: Path | None) -> list[Path]:
+    """Android/obb/<package>/ folders near the APK (device_obb_dirs) whose files the game won't get: another
+    folder was taken as its data."""
+    if not pkg:
+        return []
+    try:
+        used = data_dir.resolve() if data_dir else None
+        return [d for d in device_obb_dirs(apk_dir, pkg)
+                if used is None or (d.resolve() != used and used not in d.resolve().parents)]
+    except OSError:
+        return []
 
 
 # Android's expansion file names, also CryEngine's main.<package>.obb without a versionCode (GitHub #238).
@@ -485,6 +530,7 @@ def from_path(path: Path, reporter=None) -> SourceGame | None:
     if path.is_file() and path.suffix.lower() == ".apk":
         pkg, vc = _apk_ids(path)
         data, files = find_data(path.parent, pkg, vc)
+        _warn_unused_obb(path, pkg, data, reporter)
         return SourceGame(display_name(path.stem), path, data, path.parent, data_files=files)
     if not path.is_dir():
         return None
@@ -495,6 +541,7 @@ def from_path(path: Path, reporter=None) -> SourceGame | None:
     apk = primary[0] if primary else apks[0]
     pkg, vc = _apk_ids(apk)
     data, files = find_data(path, pkg, vc)
+    _warn_unused_obb(apk, pkg, data, reporter)
     game_dir = path.parent if path.name.lower() in APK_FOLDERS else path
     # SideQuest backups: <package>/<backup time>/apk/x.apk; the game is named after the package folder, not the time.
     # AXRB downloads: <app id>/<binary id>/base.apk: numbers, so the package names it (the store title comes later)
@@ -505,6 +552,13 @@ def from_path(path: Path, reporter=None) -> SourceGame | None:
         # AXRB puts the game's other store files (DLC, extra assets) next to its OBBs: they belong in Android/obb too
         files = sorted(f.name for f, is_dir in _list(path) if not is_dir and f.suffix.lower() != ".apk")
     return SourceGame(display_name(name), apk, data, game_dir, [a for a in apks if a != apk], files)
+
+
+def _warn_unused_obb(apk: Path, pkg: str | None, data: Path | None, reporter) -> None:
+    unused = unused_obb_dirs(apk.parent, pkg, data)
+    if unused and reporter:
+        reporter.log(f"{apk.name}: {unused[0]} looks like this game's data (Android/obb/{pkg}) but isn't sent; "
+                     f"{data} is used instead. Keep only the data of this APK's version and add the game again.")
 
 
 def _no_quest_games_below(d: Path) -> bool:

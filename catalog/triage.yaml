@@ -841,6 +841,13 @@ signatures:
     severity: fatal
     diagnosis: The game can't load its external sound banks, so it may show a file-loading error even while rendering frames. Copy the whole obb folder from the same backup as the APK, including the .bank files (not just .obb files). Keep apk/ and obb/ beside each other, add the backup folder again and reinstall.
     suggest: []
+  - id: obb-content-missing
+    # Unity content system lists Android/obb/<package>/ and finds nothing, then can't load its first scene (H3VR2's
+    # footlong.base.hdog, GitHub #627/#630/#661)
+    pattern: '\[Content\] Dir: /(?:sdcard|storage/emulated/\d+)/Android/obb/[^;\r\n]+/; files:[ \t]*\r?\n[\s\S]*?\[Content\] The requested asset ''extref://[^''\r\n]+'' was not found'
+    severity: fatal
+    diagnosis: The game's content files from Android/obb/<package> on the Quest are missing (for Hot Dogs, Horseshoes & Hand Grenades 2 the footlong.*.hdog files), so it stays at the logos even while rendering frames. Put them, from the same game version as the APK, in a folder named after the package next to the APK, add the game again and reinstall.
+    suggest: []
   - id: permission-denied-save
     pattern: 'Permission denied.*(Android/data|/sdcard)|EACCES.*Android/data'
     severity: warning

@@ -735,3 +735,30 @@ def test_sdl_second_activity_exit():
            "10-25 19:07:34.069  1220  1220 I dev.melee.game: System.exit called, status: 0\n")
     ids = [f.id for f in triage(log, "EXITED", "dev.melee.game").findings]
     assert "sdl-second-activity-exit" in ids and "force-quit" not in ids
+
+
+def test_obb_content_missing_fails_even_with_frames():
+    """GitHub #627/#630/#661: H3VR2 without footlong.base.hdog lists an empty Android/obb/<package>/ and sits at the
+    logos while rendering 72 fps."""
+    log = LOG_OK.replace("com.example.game", "com.rustltd.h3vr2") + (
+        "\x1b[38;5;40m11-13 10:47:16.182  1147  1348 I Unity   : [Content] Dir: "
+        "/sdcard/Android/obb/com.rustltd.h3vr2/; files: \x1b[0m\n"
+        "11-13 10:47:16.190  1147  1174 I Unity   : [Content] Pre-pass completed\n"
+        "11-13 10:47:19.221  1147  1174 E Unity   : [Content] The requested asset "
+        "'extref://footlong.base/SceneDef_StartScreen' was not found.\n")
+    r = triage(log, "RUNNING", "com.rustltd.h3vr2")
+    f = next(f for f in r.findings if f.id == "obb-content-missing")
+    assert f.severity == "fatal" and "Android/obb/com.rustltd.h3vr2" in f.evidence
+    assert r.verdict == "fail"
+
+
+def test_obb_content_listed_is_not_missing():
+    """#644/#665: with the .hdog in place the content folder lists files; a later missing asset isn't this."""
+    log = LOG_OK + (
+        "11-13 10:47:16.182  1147  1348 I Unity   : [Content] Dir: /sdcard/Android/obb/com.example.game/; "
+        "files: footlong.base.hdog\n"
+        "11-13 10:47:19.221  1147  1174 E Unity   : [Content] The requested asset 'extref://x/y' was not found.\n")
+    assert "obb-content-missing" not in {f.id for f in triage(log, "RUNNING", "com.example.game").findings}
+    empty = LOG_OK + ("11-13 10:47:16.182  1147  1348 I Unity   : [Content] Dir: "
+                      "/sdcard/Android/obb/com.example.game/; files: \n")
+    assert "obb-content-missing" not in {f.id for f in triage(empty, "RUNNING", "com.example.game").findings}

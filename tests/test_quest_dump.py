@@ -924,3 +924,48 @@ def test_loose_bundles_in_a_folder_of_several_apks_are_nobodys(tmp_path):
     apk(d / "com.y.other.apk")
     (d / "shared_assets_all.bundle").write_bytes(b"b")
     assert quest_dump.from_path(d / "com.x.game.apk").data_dir is None
+
+
+@pytest.mark.parametrize("apk_dir, obb_dir", [("", "Android/obb"), ("", "backup/obb"), ("apk", "obb"),
+                                              ("Download", "Android/obb"), ("Download/Apps", "Android/obb")])
+def test_obb_folder_content_without_obb_files(tmp_path, apk_dir, obb_dir):
+    """GitHub #627: H3VR2 keeps its content in Android/obb/com.rustltd.h3vr2/footlong.base.hdog (no .obb file); the
+    package folder under an obb folder is the game's data whatever its files are called, also a device backup's
+    Android/obb two levels above the APK."""
+    game = tmp_path / "Game"
+    a = apk(game / apk_dir / "com.x.game.apk")
+    content = obb(game / obb_dir / "com.x.game", "footlong.base.hdog")
+    assert quest_dump.from_path(a).data_dir == content
+    found = quest_dump.scan(tmp_path)
+    assert [g.data_dir for g in found] == [content]
+
+
+def test_package_folder_without_obb_files_outside_an_obb_folder_is_not_data(tmp_path):
+    game = tmp_path / "Game"
+    a = apk(game / "com.x.game.apk")
+    obb(game / "backup" / "com.x.game", "notes.txt")
+    assert quest_dump.from_path(a).data_dir is None
+
+
+def test_empty_obb_package_folder_is_no_data(tmp_path):
+    a = apk(tmp_path / "Game" / "com.x.game.apk")
+    (tmp_path / "Game" / "backup" / "Android" / "obb" / "com.x.game" / "empty").mkdir(parents=True)
+    assert quest_dump.from_path(a).data_dir is None
+
+
+def test_unused_android_obb_folder_is_reported(tmp_path):
+    """A nearer data folder wins; the device backup's Android/obb/<package> it leaves out gets a warning."""
+    game = tmp_path / "Game"
+    a = apk(game / "Download" / "com.x.game.apk")
+    near = obb(game / "Download" / "com.x.game")
+    far = obb(game / "Android" / "obb" / "com.x.game", "footlong.base.hdog")
+    logged = []
+
+    class R:
+        def log(self, msg):
+            logged.append(msg)
+
+    assert quest_dump.from_path(a, R()).data_dir == near
+    assert quest_dump.unused_obb_dirs(a.parent, "com.x.game", near) == [far]
+    assert len(logged) == 1 and "Android/obb/com.x.game" in logged[0]
+    assert quest_dump.unused_obb_dirs(a.parent, "com.x.game", far) == []
