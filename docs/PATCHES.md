@@ -203,7 +203,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Offer plain picture formats](#adapter-unorm_formats) | `adapter.unorm_formats` | Game settings |  |
 | [Hide Vulkan foveation](#adapter-vk_hide_fdm) | `adapter.vk_hide_fdm` | Game settings | 1 |
 | [Without Steam's shader cache layer](#adapter-vk_no_fossilize) | `adapter.vk_no_fossilize` | Game settings | 1 |
-| [Skip refused graphics](#adapter-vk_pipeline_fallback) | `adapter.vk_pipeline_fallback` | Game settings | 1 |
+| [Skip refused graphics](#adapter-vk_pipeline_fallback) | `adapter.vk_pipeline_fallback` | Game settings |  |
 | [Vulkan pipeline failures (log)](#adapter-vk_pipeline_log) | `adapter.vk_pipeline_log` | Game settings |  |
 | [Stop objects popping in and out](#adapter-vk_query_slots) | `adapter.vk_query_slots` | Game settings |  |
 | [Vulkan shader dump (diagnostics)](#adapter-vk_shader_dump) | `adapter.vk_shader_dump` | Game settings |  |
@@ -2800,7 +2800,6 @@ When the Frame's driver refuses one of the game's shaders, that object is left o
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Troubleshooting → "Skip refused graphics" (advanced).
-- **Catalog games (1):** Transformers Beyond Reality: Redux.
 - **Suggested by launch-test signatures:**
   - `vulkan-pipeline-refused` (fatal): The Frame's graphics driver refused to build some of the game's shaders, and Unreal ends the game at the first one (for example Transformers Beyond Reality).
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)

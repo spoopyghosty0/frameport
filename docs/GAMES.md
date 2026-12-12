@@ -212,6 +212,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Totally Baseball | Quest | ✅ Works |  |
 | Toy Master | Quest | ✅ Works |  |
 | ToyTrains | Quest | ✅ Works |  |
+| Transformers Beyond Reality: Redux | Quest | ✅ Works |  |
 | TRIANGLE STRATEGY | Quest | ✅ Works |  |
 | Trombone Champ: Unflattened! | Quest | ✅ Works |  |
 | Trover | Quest | ✅ Works |  |
