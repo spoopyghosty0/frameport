@@ -194,6 +194,16 @@ signatures:
       interpreter, for example OpenSSL's ARMv8 SHA-1 code in Pinball FX2 VR. Fixed in newer FramePort versions;
       update FramePort and rebuild the game ("Update on Frame").
     suggest: [frame.a32_bridge]
+  - id: a32-default-swapchain
+    # GitHub #625 (Smash Hit VR Remastered): the bridge read VrApi's built-in swapchain handles (1 = black,
+    # 2 = loading icon) as its own wrappers: SIGSEGV fault addr 0x1 in imp_vrapi_SubmitFrame2
+    pattern: 'liba32bridge\.so \(imp_vrapi_SubmitFrame2\+\d+\)'
+    severity: fatal
+    diagnosis: The 32-bit game crashed on its first frame in the 32-bit bridge, which took VrApi's built-in black or
+      loading-icon layer for a picture of the game (for example Smash Hit VR Remastered). Fixed in newer FramePort
+      versions; update FramePort and rebuild the game ("Update on Frame").
+    suggest: [frame.a32_bridge]
+    supersedes: [native-crash]
   - id: a32-video-ndk
     pattern: 'AndroidMediaNDK could not load symbol AMedia\w+|GetDirectBufferAddress: buffer at 0x[0-9a-f]+ is outside the guest''s reach'
     severity: error

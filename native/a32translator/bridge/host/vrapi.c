@@ -255,7 +255,11 @@ static void probe(unsigned tex, int w, int h)
                sum[1] / 4096, sum[2] / 4096, G.GetError());
 }
 
-static wrap *as_wrap(void *p) { return p && ((wrap *)p)->magic == WRAP_MAGIC ? p : NULL; }
+/* VrApi's built-in chains (1 = black, 2 = loading icon) are handles, not memory (GitHub #625: Smash Hit VR) */
+static wrap *as_wrap(void *p)
+{
+    return (uintptr_t)p > DEFAULT_SWAPCHAIN_MAX && ((wrap *)p)->magic == WRAP_MAGIC ? p : NULL;
+}
 
 /* the real chain + index showing the wrapped chain's texture `index` this frame */
 static void *wrap_resolve(wrap *w, int index, int32_t *out_index)
@@ -1233,6 +1237,17 @@ void imp_vrapi_SubmitFrame2(a32_cpu *c, argreader *R)
             memset(p, 0, sizeof *p);
             header_of(g, &p->Header);
             memcpy(&p->HeadPose, g2p(g + L2_HEAD_POSE), sizeof p->HeadPose);
+            uint32_t c0 = ld32(g + L2_TEXTURES), c1 = ld32(g + L2_TEXTURES + L2_PROJ_TEX);
+            if (c0 <= DEFAULT_SWAPCHAIN_MAX || c1 <= DEFAULT_SWAPCHAIN_MAX) {
+                /* vrapi_DefaultLayerBlackProjection2 (built-in black chain) or the loading icon's chain: nothing to
+                 * show, and OpenXR's background is black already. The 64-bit bridge takes built-in chains only in
+                 * an explicitly black (colour scale 0) layer, so the layer is left out here. */
+                static int logged;
+                if (!logged++)
+                    bridge_log(ANDROID_LOG_INFO, "vrapi_SubmitFrame2: projection layer with VrApi's built-in chains "
+                               "0x%x 0x%x (black / loading icon): left out", c0, c1);
+                continue;
+            }
             for (int e = 0; e < 2; e++) {
                 uint32_t T = g + L2_TEXTURES + (uint32_t)e * L2_PROJ_TEX;
                 p->Textures[e].SwapChainIndex = (int32_t)ld32(T + 4);
@@ -1256,7 +1271,7 @@ void imp_vrapi_SubmitFrame2(a32_cpu *c, argreader *R)
                 memcpy(cy->Textures[e].TextureRect, g2p(T + 72), 16);
                 memcpy(cy->Textures[e].TextureMatrix, g2p(T + 88), 64);
             }
-            if (!cy->Textures[0].ColorSwapChain) continue;
+            if ((uintptr_t)cy->Textures[0].ColorSwapChain <= DEFAULT_SWAPCHAIN_MAX) continue; /* none or built-in */
         } else if (type == LAYER_LOADING_ICON2) {
             header_of(g, &layers[n].h); /* the bridge shows nothing for it */
         } else {

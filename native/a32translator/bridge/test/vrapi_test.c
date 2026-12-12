@@ -159,6 +159,21 @@ int a32_vrapi_selftest(void)
     VT(desc.LayerCount == 1 && projection.HeadPose.TimeInSeconds == 42.75);
     VT(desc.DisplayTime == 42.25); /* no extra WaitFrame or display-time advance */
     test_current_only = 0;
+    /* VrApi's built-in chains (1 = black, 2 = loading icon) are handles, not memory: a black projection layer
+     * (vrapi_DefaultLayerBlackProjection2, Smash Hit VR, GitHub #625) is left out, the game's own layer still goes. */
+    memset(buf, 0, 4096);
+    uint32_t layer2 = g+640;
+    st32(g+32,3); st32(g+36,array); st32(array,layer); st32(array+4,layer2); st32(array+8,layer2+1024);
+    st32(layer,1); st32(layer+136,1); st32(layer+224,1);          /* black: both eyes on the built-in chain */
+    st32(layer2,1); st32(layer2+136,ch); st32(layer2+224,ch);    /* the game's picture */
+    memcpy(g2p(layer2+40), &render, sizeof render);
+    st32(layer2+1024,3); st32(layer2+1024+136,2);                 /* cylinder on the loading icon's chain */
+    memcpy(buf+16,&time,8);
+    cpu.r[0]=mh; cpu.r[1]=g;
+    ar_init(&r,&cpu,0,g+4096); imp_vrapi_SubmitFrame2(&cpu,&r);
+    VT(test_submit_calls == 5 && test_submit_layers == 1);
+    VT(!memcmp(&render,&test_submit_pose,sizeof render));
+    VT(as_wrap((void *)(uintptr_t)1) == NULL && as_wrap((void *)(uintptr_t)2) == NULL);
     /* Keep an update/render pair across more than the old 16 cache entries. */
     tracking_reset();
     good = tracking_of(m, 42.25);

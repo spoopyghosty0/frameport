@@ -567,6 +567,9 @@ TRIAGE_LINES = {
         "vrclient.so (sxr_wrap_xrEndFrame(XrSession_T*, XrFrameEndInfo const*)+76) (BuildId: bd2a)\n"
         "11-14 02:58:28.486  1377  1377 F DEBUG   :       #13 pc 0000000000028794  /data/app/~~X==/io.doublejack.maestro-S==/"
         "lib/arm64/libopenxr_loader_generic.so (xrWaitFrame+812)"],
+    "a32-default-swapchain": [
+        "11-12 12:41:58.334  1350  1350 F DEBUG   :       #00 pc 0000000000054248  /data/app/~~Z==/com.mediocre.smashhit.vr-P=="
+        "/lib/arm64/liba32bridge.so (imp_vrapi_SubmitFrame2+476)"],
     "perf-settings-unsupported": [
         "10-26 01:17:42.116  1259  1310 E OutRunQuest: CPU performance: -7",
         "E flycast : rend/vr/xr_host.cpp:181 E[RENDERER]: XR: setPerformanceLevel(session, "
@@ -609,3 +612,4 @@ def test_triage_signatures():
     assert sigs["no-rgba8-swapchain-format"]["suggest"] == ["adapter.unorm_formats"]
     assert sigs["projection-views-same-pose"]["suggest"] == ["adapter.eye_pose_fix"]
     assert sigs["wait-balance-end-off-thread"]["suggest"] == ["adapter.wait_balance=0"]
+    assert sigs["a32-default-swapchain"]["suggest"] == ["frame.a32_bridge"]
