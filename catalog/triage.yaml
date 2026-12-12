@@ -583,11 +583,18 @@ signatures:
     supersedes: [native-crash]
   - id: quest-foveation-image-missing
     pattern: 'foveationImage = 0x0, width = 0, height = 0'
-    unless: 'hide_fb_foveation: filtering dispatcher extensions'
+    unless: 'hide_fb_foveation: filtering dispatcher extensions|per-game: hide_fb_foveation=[1-9]'
     severity: info
     question: Did the Vulkan game stop on its first frames?
     diagnosis: OVRPlugin enabled Quest Vulkan foveation but received no density image. For a first-frame failure, compare with Quest foveation suppressed. This message alone does not prove the crash cause; a null Unreal graphics pipeline can also follow an earlier fatal error.
     suggest: [adapter.hide_fb_foveation]
+  - id: quest-foveation-dispatcher-loop
+    # GitHub #729 (BONELAB): hide_fb_foveation=2 (dispatcher level) leaves OVRPlugin without XR_FB_foveation; the
+    # session never synchronizes and the game recreates its XR loader every ~5 s
+    pattern: 'hide_fb_foveation: filtering dispatcher instance extensions[\s\S]{0,200000}?XR Loader is Invalid'
+    severity: error
+    diagnosis: The game restarts its VR start-up again and again while "Turn off Quest Vulkan foveation" also filters OVRPort's extension list. Set that game setting to On (or Off) instead, no rebuild needed.
+    suggest: []
   - id: unreal-fdm-missing
     pattern: 'vk shim: left out \d+ image barrier\(s\) without an image \(first: layout \d+ -> 1000218000'
     unless: 'vk shim: fragment density map extensions hidden'

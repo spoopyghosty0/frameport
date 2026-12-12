@@ -54,15 +54,17 @@ int main(void) {
     PFN_xrEnumerateInstanceExtensionProperties e=(PFN_xrEnumerateInstanceExtensionProperties)fn;
     const char *names[]={"XR_FB_foveation","XR_KHR_vulkan_enable"};
     XrInstanceCreateInfo ci={XR_TYPE_INSTANCE_CREATE_INFO};ci.enabledExtensionNames=names;ci.enabledExtensionCount=2;
-    for (enabled=0;enabled<2;++enabled) {
+    for (int level=0;level<3;++level) {
+        enabled=level;  // the setting's value: only 2 filters the dispatcher (1 broke nothing there, #729)
+        int filtered=level>=2;
         uint32_t count=0;
-        assert(e(NULL,0,&count,NULL)==XR_SUCCESS && count==(enabled ? 1u : 2u));
+        assert(e(NULL,0,&count,NULL)==XR_SUCCESS && count==(filtered ? 1u : 2u));
         XrExtensionProperties out[2]={{XR_TYPE_EXTENSION_PROPERTIES},{XR_TYPE_EXTENSION_PROPERTIES}};
-        assert(e(NULL,2,&count,out)==XR_SUCCESS && count==(enabled ? 1u : 2u));
-        if (enabled) assert(!strcmp(out[0].extensionName,"XR_KHR_vulkan_enable"));
+        assert(e(NULL,2,&count,out)==XR_SUCCESS && count==(filtered ? 1u : 2u));
+        if (filtered) assert(!strcmp(out[0].extensionName,"XR_KHR_vulkan_enable"));
         assert(xrGetInstanceProcAddr(XR_NULL_HANDLE,"xrCreateInstance",&fn)==XR_SUCCESS);
         assert(((PFN_xrCreateInstance)fn)(&ci,NULL)==XR_SUCCESS);
-        assert(requested==(enabled ? 1 : 2) && ci.enabledExtensionCount==2);
+        assert(requested==(filtered ? 1 : 2) && ci.enabledExtensionCount==2);
     }
     enabled=0;
     assert(xrGetInstanceProcAddr((XrInstance)(uintptr_t)1,"xrGetRecommendedLayerResolutionMETA",&fn)

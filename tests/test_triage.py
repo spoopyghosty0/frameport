@@ -689,6 +689,19 @@ def test_missing_quest_foveation_image_is_diagnostic():
     assert "adapter.hide_fb_foveation" not in result.suggestions()
     result = triage(message + "\nFrameBridge: hide_fb_foveation: filtering dispatcher extensions", "EXITED")
     assert "quest-foveation-image-missing" not in {f.id for f in result.findings}
+    result = triage(message + "\nFrameBridge: per-game: hide_fb_foveation=1 (Quest Vulkan foveation suppressed)",
+                    "EXITED")
+    assert "quest-foveation-image-missing" not in {f.id for f in result.findings}
+
+
+def test_foveation_dispatcher_loop_signature():  # GitHub #729 (BONELAB)
+    log = ("I FrameBridge: hide_fb_foveation: filtering dispatcher instance extensions\n"
+           "E OVRPlugin: UpdateFoveationProfile() failed: required extensions not enabled: XR_FB_foveation 0\n"
+           "I Unity   : XRApi: XR Loader is Invalid, attempt to initialize\n")
+    finding = next(f for f in triage(log, "RUNNING").findings if f.id == "quest-foveation-dispatcher-loop")
+    assert finding.severity == "error" and finding.suggest == []
+    for other in (log.replace("instance extensions", "extensions"), log.replace("XR Loader is Invalid", "XR ok")):
+        assert "quest-foveation-dispatcher-loop" not in {f.id for f in triage(other, "RUNNING").findings}
 
 
 def test_swapchain_count_limit_signature():

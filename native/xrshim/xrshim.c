@@ -61,12 +61,14 @@ static PFN_xrVoidFunction adapter_proc(const char *name) {
     return fn(name);
 }
 
-// OVRPort advertises FB extensions itself, above the runtime adapter. Filter the
-// synthetic list too, including when the dispatcher never enumerates the runtime.
+// OVRPort advertises FB extensions itself, above the runtime adapter. hide_fb_foveation=2 filters that synthetic
+// list too, including when the dispatcher never enumerates the runtime. Only on that explicit value: with it BONELAB's
+// OVRPlugin lost XR_FB_foveation, never reached a synchronized session and restarted its XR loader every ~5 s (#729);
+// 1 keeps the adapter-level removal (runtime list, swapchain chains and images, profiles) that game ran with.
 static int hide_fb_enabled(void) {
     typedef int (*Query)(void);
     Query query = (Query)adapter_proc("framebridge_hide_fb_foveation");
-    return query && query();
+    return query && query() >= 2;
 }
 static PFN_xrEnumerateInstanceExtensionProperties dispatcher_enumerate;
 static PFN_xrCreateInstance dispatcher_create;

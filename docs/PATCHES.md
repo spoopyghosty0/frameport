@@ -2179,12 +2179,12 @@ Diagnostic for Vulkan games that fail on their first frames with missing Quest f
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
 - **Options:**
   - Value: int, default `0`.
-  - Game settings → Troubleshooting → "Turn off Quest Vulkan foveation" (advanced).
+  - Game settings → Troubleshooting → "Turn off Quest Vulkan foveation" (advanced): Off (`0`), On (`1`), Also in OVRPort's extension list (`2`).
 - **Suggested by launch-test signatures:**
   - `quest-foveation-image-missing` (info): OVRPlugin enabled Quest Vulkan foveation but received no density image.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> Hides Quest FB foveation extensions from the game and OVRPort, removes Vulkan foveation image/create chains, and refuses foveation profile updates. Diagnostic for first-frame failures with missing density images (for example Transformers Beyond Reality: Redux). Device verification pending; does not disable Valve foveation.
+> 1 hides Quest FB foveation extensions from the runtime's extension list and the game's instance request, removes Vulkan foveation image/create chains from swapchains, and refuses foveation profiles and updates. 2 also filters OVRPort's own extension list (dispatcher level); some games then never start their VR session (BONELAB restarts its XR loader every few seconds, GitHub #729), so use 2 only to compare. Diagnostic for first-frame failures with missing density images; does not disable Valve foveation.
 
 ### <a id="adapter-hide_space_warp"></a>Turn off space warp
 

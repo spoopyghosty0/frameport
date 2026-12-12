@@ -1,4 +1,5 @@
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -1083,6 +1084,11 @@ def test_hide_fb_foveation_setting():
     assert "hide_fb_foveation" in XRSHIM_SETTINGS
     assert needs_xrshim(recipe)
     assert UI["hide_fb_foveation"]["level"] == "advanced"
+    # 1 = adapter-level removal; dispatcher-level filtering only on the explicit 2 (broke BONELAB, #729)
+    assert [v for v, _ in UI["hide_fb_foveation"]["control"][1]] == [0, 1, 2]
+    assert adapter_settings({patch.id: {"value": 2}})["hide_fb_foveation"] == 2
+    xrshim = (Path(__file__).resolve().parents[1] / "native/xrshim/xrshim.c").read_text()
+    assert 'query() >= 2' in xrshim
 
 
 def test_swapchain_pool_is_opt_in_for_gles_and_vulkan():

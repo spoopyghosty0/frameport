@@ -101,6 +101,9 @@ static int foveation_eye; // experimental profile upgrade; does not inject Vulka
 static int foveation_eye_enabled, foveation_eye_supported;
 #include "foveation_storage.h"
 #include "hide_fb_foveation.h"
+// 1: adapter-level (runtime list, instance request, swapchain chains/images, profiles); 2: also the xrshim filters
+// OVRPort's own synthetic extension list. 2 broke BONELAB (#729: OVRPlugin then misses XR_FB_foveation and its
+// XR loader restarts every ~5 s), so the dispatcher-level filtering is its own, explicit value.
 static int hide_fb_foveation;
 static int hide_fb_foveation_vulkan;
 // hide XR_FB_space_warp: games then render every frame themselves (UE5 Application SpaceWarp flickered on the Frame,
@@ -213,7 +216,7 @@ static void read_settings(const char *path) {
         if (sscanf(line, "foveation_fix=%f", &value) == 1) foveation_fix = value != 0;
         if (sscanf(line, "foveation_storage_fix=%f", &value) == 1) foveation_storage_fix = value != 0;
         if (sscanf(line, "foveation_eye=%f", &value) == 1) foveation_eye = value != 0;
-        if (sscanf(line, "hide_fb_foveation=%f", &value) == 1) hide_fb_foveation = value != 0;
+        if (sscanf(line, "hide_fb_foveation=%f", &value) == 1) hide_fb_foveation = value > 0 ? (int)value : 0;
         if (sscanf(line, "hide_space_warp=%f", &value) == 1) hide_space_warp = value != 0;
         if (sscanf(line, "space_warp_emul=%f", &value) == 1) space_warp_emul = value != 0;
         if (sscanf(line, "strip_color_bias=%f", &value) == 1) strip_color_bias = (int)value;
@@ -331,7 +334,8 @@ static void initialize(void) {
     if (proximity_emul) LOG("per-game: proximity_emul=%d (finger proximity from capacitive touch: %s)", proximity_emul,
                             proximity_emul > 1 ? "thumb + index" : "thumb");
     if (fixed_resolution) LOG("per-game: fixed_resolution=1 (full swapchain recommendations)");
-    if (hide_fb_foveation) LOG("per-game: hide_fb_foveation=1 (Quest Vulkan foveation suppressed)");
+    if (hide_fb_foveation) LOG("per-game: hide_fb_foveation=%d (Quest Vulkan foveation suppressed%s)", hide_fb_foveation,
+                                hide_fb_foveation > 1 ? ", also in OVRPort's extension list" : "");
     if (space_warp_emul) {
         LOG("per-game: space_warp_emul=1 (XR_FB_space_warp emulated: motion-vector size, FrameBridge images, space "
             "warp info removed)%s", hide_space_warp ? "; hide_space_warp ignored" : "");
