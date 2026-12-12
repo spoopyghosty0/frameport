@@ -59,6 +59,7 @@ path = "src/frameport/_version.py"  # the single source of the version
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/frameport"]
+exclude = ["src/frameport/**/CLAUDE.md", "src/frameport/**/AGENTS.md"]  # agent notes, not package data
 
 [tool.hatch.build.targets.wheel.force-include]
 "catalog" = "frameport/_data/catalog"

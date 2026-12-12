@@ -21,7 +21,7 @@ uv run pytest                # tests (no headset or game files needed)
 uv run ruff check .          # lint
 ```
 
-- Where things are: `docs/ARCHITECTURE.md` (module notes in `CLAUDE.md`), `docs/PLAYBOOK.md` (symptoms and fixes),
+- Where things are: `docs/ARCHITECTURE.md` (module notes in `docs/DEV_NOTES.md`), `docs/PLAYBOOK.md` (symptoms and fixes),
   `docs/FRAME_RUNTIME.md` (runtime facts).
 - A new fix = a patch module (`src/frameport/patches/`) + a triage signature (`catalog/triage.yaml`) + a PLAYBOOK row
   + a unit test.

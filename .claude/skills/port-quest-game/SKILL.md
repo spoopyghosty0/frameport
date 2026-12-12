@@ -5,7 +5,7 @@ description: Port a Meta Quest standalone game (APK + OBB dump) to the Valve Ste
 
 # Port a Quest game to the Steam Frame
 
-Work from the repo root (`frameport/`). Read `CLAUDE.md` (facts) and `docs/PLAYBOOK.md` (symptom → fix) first.
+Work from the repo root (`frameport/`). Read `CLAUDE.md`, `docs/DEV_NOTES.md` "Hard-won facts" and `docs/PLAYBOOK.md` (symptom → fix) first.
 The dev environment is `.venv` in the repo root (`UV_LINK_MODE=copy uv sync --extra dev` if it's missing).
 
 ## 1. Setup (once)
