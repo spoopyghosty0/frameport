@@ -16,18 +16,47 @@ FRAME_USB_IP, PC_USB_IP = "10.86.200.233", "10.86.200.234"  # fixed by the Frame
 TEST_BYTES = 128 << 20
 
 
+def _decode(data) -> str:
+    """A command's output as text: UTF-8, else (Windows) the console's OEM code page, else the locale's encoding,
+    else UTF-8 with replacement characters. None (nothing read) is empty text."""
+    if not data:
+        return ""
+    if isinstance(data, str):
+        return data
+    import locale
+
+    encodings = ["utf-8"]
+    if sys.platform == "win32":
+        encodings.append("oem")  # ipconfig and powershell write the OEM code page (cp852, cp866, ...)
+    encodings.append(locale.getpreferredencoding(False))
+    for enc in encodings:
+        try:
+            return data.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+def _output(cmd: list[str], timeout: float) -> str:
+    """The command's standard output as text; empty when it can't run. Bytes are read and decoded here: with
+    text=True a localized Windows ipconfig whose output didn't decode left stdout None, and the USB cable wait died
+    on it (GitHub #660)."""
+    # CREATE_NO_WINDOW: the windowed Windows app flashed a console for every ipconfig run (GitHub #398)
+    hidden = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+    try:
+        return _decode(subprocess.run(cmd, capture_output=True, timeout=timeout, **hidden).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+
+
 def pc_report() -> dict:
     """This PC's side of the USB cable link for diagnostics (GitHub #398): its addresses next to the Frame's USB one
     and its network adapters (Windows: name, description, status, no MAC addresses; else `ip -br link`)."""
-    hidden = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
     adapters = ""
     for cmd in (["powershell.exe", "-NoProfile", "-Command",
                  "Get-NetAdapter -IncludeHidden | Select-Object Name,InterfaceDescription,Status,LinkSpeed | "
                  "Format-Table -AutoSize | Out-String -Width 200"], ["ip", "-br", "link"]):
-        try:
-            adapters = subprocess.run(cmd, capture_output=True, text=True, timeout=20, **hidden).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            continue
+        adapters = _output(cmd, 20).strip()
         if adapters:
             break
     return {"usb_addresses": pc_usb_addresses(FRAME_USB_IP), "frame_usb_ip": FRAME_USB_IP,
@@ -37,14 +66,8 @@ def pc_report() -> dict:
 def pc_usb_addresses(frame_ip: str) -> list[str]:
     """This PC's IPv4 addresses in the same /24 as the Frame's USB address (Windows via ipconfig, else `ip`)."""
     prefix = frame_ip.rsplit(".", 1)[0] + "."
-    texts = []
-    # CREATE_NO_WINDOW: the windowed Windows app flashed a console for every ipconfig run (GitHub #398)
-    hidden = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-    for cmd in (["ip", "-4", "-o", "addr", "show"], ["ipconfig"], ["ifconfig"], ["ipconfig.exe"]):
-        try:
-            texts.append(subprocess.run(cmd, capture_output=True, text=True, timeout=10, **hidden).stdout)
-        except (OSError, subprocess.SubprocessError):
-            continue
+    texts = [_output(cmd, 10) for cmd in (["ip", "-4", "-o", "addr", "show"], ["ipconfig"], ["ifconfig"],
+                                          ["ipconfig.exe"])]
     text = "\n".join(texts)
     # interface addresses only (`ip`/ifconfig "inet X", ipconfig "IPv4 Address ... : X"): not broadcast/netmask values
     found = re.findall(r"\binet\s+(\d+\.\d+\.\d+\.\d+)", text) + \

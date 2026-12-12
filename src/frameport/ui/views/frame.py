@@ -431,26 +431,47 @@ class FrameView:
             token = object()
             app._usb_setup = token
 
+            def addresses():
+                """For the log only: a failure to list them must never end the wait (GitHub #660)."""
+                try:
+                    return usb.pc_usb_addresses(usb.FRAME_USB_IP) or "none"
+                except Exception as exc:  # noqa: BLE001
+                    return f"unknown ({exc})"
+
+            def stopped(text):
+                status.controls = [ft.Icon(ft.Icons.USB_OFF_ROUNDED, size=T.px(16), color=T.WARN),
+                                   C.meta(text, T.WARN)]
+                C.update(status)
+
             def watch():
                 from ...core import applog
 
                 applog.log.info("USB setup: waiting for the Frame at %s (this PC's USB addresses: %s)",
-                                usb.FRAME_USB_IP, usb.pc_usb_addresses(usb.FRAME_USB_IP) or "none")
+                                usb.FRAME_USB_IP, addresses())
+                failures = 0
                 for attempt in range(600):  # up to 20 minutes
                     if app._usb_setup is not token or app.route[0] != "frame":
                         applog.log.info("USB setup: stopped waiting after %d tries", attempt)
                         return
                     # the Frame answering over the cable is what counts: this PC's address on it can be listed
                     # differently (or not at all) by ipconfig, which kept the wait going forever (GitHub #398)
-                    if server_key(usb.FRAME_USB_IP, timeout=3):
-                        applog.log.info("USB setup: the Frame answered over the cable after %d tries", attempt)
-                        break
-                    if attempt and attempt % 30 == 0:  # every ~2.5 minutes: what this PC sees meanwhile
-                        applog.log.info("USB setup: no answer yet (%d tries; this PC's USB addresses: %s)", attempt,
-                                        usb.pc_usb_addresses(usb.FRAME_USB_IP) or "none")
+                    try:
+                        if server_key(usb.FRAME_USB_IP, timeout=3):
+                            applog.log.info("USB setup: the Frame answered over the cable after %d tries", attempt)
+                            break
+                        if attempt and attempt % 30 == 0:  # every ~2.5 minutes: what this PC sees meanwhile
+                            applog.log.info("USB setup: no answer yet (%d tries; this PC's USB addresses: %s)",
+                                            attempt, addresses())
+                    except Exception:  # noqa: BLE001 - log it and keep waiting: a dead wait spun forever (#660)
+                        failures += 1
+                        if failures in (1, 10, 100):
+                            applog.log.exception("USB setup: check %d failed", attempt)
                     time.sleep(2)
                 else:
                     applog.log.info("USB setup: no answer from %s in 20 minutes", usb.FRAME_USB_IP)
+                    if app._usb_setup is token:
+                        stopped(tr("No answer over the cable in 20 minutes. Check the cable and Developer Mode, "
+                                   "then try again."))
                     return
                 status.controls = [ft.Icon(ft.Icons.USB_ROUNDED, size=T.px(16), color=T.OK),
                                    C.meta(tr("Cable connected."), T.OK)]
