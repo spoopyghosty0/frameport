@@ -90,8 +90,10 @@ class UpdatePlan:
 
 
 def plan_update(game: dict, deployment: dict | None, *, apk_only: bool = False,
-                data_manifest: dict | None = None) -> UpdatePlan:
-    """Unknown legacy identities use the full path once. Catalog metadata never affects these identities."""
+                data_manifest: dict | None = None, data_newer: bool = False) -> UpdatePlan:
+    """Unknown legacy identities use the full path once. Catalog metadata never affects these identities.
+    data_newer: a data file changed on the PC after the last install there although its size didn't (the caller's
+    stat check, GitHub #742): the data update runs and the installer compares sampled hashes."""
     recipe, build = game.get("recipe") or {}, game.get("build") or {}
     package = game.get("package", "")
     dep = deployment or {}
@@ -120,6 +122,7 @@ def plan_update(game: dict, deployment: dict | None, *, apk_only: bool = False,
             data = any(dep["data_manifest"].get(k) != v for k, v in data_manifest.items())
         else:
             data = fingerprint(data_manifest) != dep.get("data_fp")
+        data = data or data_newer
     artwork = missing or bool(game.get("steam_art_stale"))
     shortcut = missing or bool(game.get("steam_name_stale")) or artwork
     reasons = tuple(name for name, needed in (("APK build inputs changed or unrecorded", rebuild),

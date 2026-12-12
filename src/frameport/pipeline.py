@@ -934,6 +934,19 @@ def install_linux(package: str, target: Target, reporter: Reporter, add_to_libra
     return result
 
 
+def _data_newer(entry: dict, manifest: dict | None, label: str) -> bool:
+    """A Quest game's data file changed on this PC after its last install on this target (stat only, GitHub #742):
+    a file of the same size could differ, so Update on Frame runs the data update and installer.resend_same_size
+    compares sampled hashes. Without an install record nothing is assumed (the sizes decide, as before)."""
+    from .install.installer import changed_since
+
+    since = float(((entry.get("installs") or {}).get(label) or {}).get("time") or 0)
+    if not manifest or not since or not entry.get("data_dir"):
+        return False
+    root = Path(entry["data_dir"])
+    return any(changed_since(root / rel, since) for rel in manifest)
+
+
 def _source_args(entry: dict, label: str) -> dict:
     """source_id (recorded with the install, GitHub #161: a newer version was added) and changed_since for a Linux
     app / PC VR game install: the last install there. Files the Frame has with the same size that changed on this PC
@@ -1614,10 +1627,11 @@ def install_game(package: str, target: Target, reporter: Reporter, apk_only: boo
             # Cache desired data for badges without doing filesystem I/O in render paths.
             library.update_game(package, lambda game: game.update(data_manifest=manifest))
             entry["data_manifest"] = manifest
-        update = plan_update(entry, deployment, apk_only=apk_only, data_manifest=manifest)
+        newer = not apk_only and _data_newer(entry, manifest, target.label)
+        update = plan_update(entry, deployment, apk_only=apk_only, data_manifest=manifest, data_newer=newer)
         if update.data and not update.apk and hasattr(target, "deployment"):
             deployment = target.deployment(package)
-            update = plan_update(entry, deployment, apk_only=apk_only, data_manifest=manifest)
+            update = plan_update(entry, deployment, apk_only=apk_only, data_manifest=manifest, data_newer=newer)
         if force or _build_inputs_changed(entry):
             update = dataclasses.replace(update, rebuild=True, apk=True, configure=True)
         for reason in update.reasons:

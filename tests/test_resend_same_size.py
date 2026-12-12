@@ -197,3 +197,26 @@ def test_quest_data_update_sends_the_changed_file_of_the_same_size(tmp_path, mon
     installer.update_existing(frame, entry, {"sha256": "x"}, SimpleNamespace(data=True), Recipe(PKG), Reporter(),
                               local)
     assert sent == ["obb/content/level.bundle"]
+
+
+def test_update_check_sees_a_same_size_file_changed_after_the_last_install(tmp_path):
+    """Update on Frame doesn't call the game current when a data file kept its size but changed on the PC after the
+    last install there (stat only; the installer's sampled hash decides what is sent)."""
+    from frameport import pipeline
+    from frameport.game_update import plan_update
+
+    data = tmp_path / "data"
+    _file(data / f"main.1.{PKG}.obb", 64)
+    manifest = installer.local_data_manifest(data)
+    entry = {"package": PKG, "data_dir": str(data), "installs": {"Frame": {"time": time.time() + 60}}}
+    assert not pipeline._data_newer(entry, manifest, "Frame")  # installed after the file was written
+    entry["installs"]["Frame"]["time"] = time.time() - 60
+    assert pipeline._data_newer(entry, manifest, "Frame")
+    assert not pipeline._data_newer(entry, manifest, "Other Frame")  # no record there: the sizes decide
+    assert not pipeline._data_newer({**entry, "data_dir": None}, manifest, "Frame")
+    game = {"package": PKG, "data_manifest": manifest}
+    dep = {"data_manifest": dict(manifest)}
+    assert not plan_update(game, dep).data
+    plan = plan_update(game, dep, data_newer=True)
+    assert plan.data and "Game data differs" in plan.reasons
+    assert not plan_update(game, dep, apk_only=True, data_newer=True).data
