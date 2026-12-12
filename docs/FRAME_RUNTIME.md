@@ -284,6 +284,9 @@ Lua error text. `Unknown Platform` also appears after this crash is fixed, so it
   `steamlinuxruntime_steamrt4-arm64` 4185400), `proton-experimental-arm64` (4427310), `fex` (3127680, FEX-Emu for
   Linux x86 binaries; `/usr/bin/FEXBash` shows the chain steam-launch-wrapper → reaper → fex-compat-tool →
   SteamLinuxRuntime_4). None are installed by default.
+- Steam's app metadata: `appcache/appinfo.vdf` (v28/v29) until the November 2026 client, then 256 v42 shards
+  `appcache/appinfo/appinfo_XX.vdf` (44-byte header, index, shard string table, records starting with a SHA-1). The old
+  file stays behind and goes stale, so the agent reads the shards whenever they exist (GitHub 705/708).
 - `steam -ifrunning steam://install/<appid>` only opens a confirmation dialog in the headset. The agent's unattended
   mode writes an appmanifest stub (StateFlags 1026, installdir from appinfo) and restarts Steam, which then downloads it.
 - **x86_64 Linux apps (verified on the device 2026-10-07: an x86_64 glibc test program installed + launch test

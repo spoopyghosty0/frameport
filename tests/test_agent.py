@@ -422,6 +422,11 @@ def test_appinfo_shard_parser(monkeypatch, tmp_path):
     result = a.appinfo_entries(path=str(tmp_path / "appcache" / "appinfo.vdf"))
     assert result[7]["common"]["name"] == "Compat List"
 
+    # Steam leaves a stale legacy appinfo.vdf behind after switching to shards: the shards still win.
+    (tmp_path / "appcache" / "appinfo.vdf").write_bytes(struct.pack("<I", 0x07564429) + b"\0" * 12)
+    result = a.appinfo_entries(path=str(tmp_path / "appcache" / "appinfo.vdf"))
+    assert result[7]["common"]["name"] == "Compat List"
+
 
 def test_run_tree_kills_the_whole_group(monkeypatch, tmp_path):
     """Wine leaves children holding the output open; a timeout must still return and kill them."""

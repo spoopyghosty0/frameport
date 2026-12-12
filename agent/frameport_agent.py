@@ -50,7 +50,7 @@ try:
 except ImportError:  # Windows: pc_revive loads this file for its VDF code only (GitHub #131)
     fcntl = None
 
-AGENT_VERSION = 129
+AGENT_VERSION = 130
 HOME = os.path.expanduser("~")
 STEAM = os.path.join(HOME, ".local/share/Steam")
 ANCHORS = os.path.join(HOME, "Applications/quest-frame")
@@ -318,15 +318,14 @@ def _parse_appinfo(data, want=None, *, shard=False):
 
 
 def appinfo_entries(want=None, path=APPINFO):
-    """Parse Steam appinfo metadata from legacy v40/v41 or v42 shard files."""
-    if os.path.isfile(path):
-        with open(path, "rb") as f:
-            return _parse_appinfo(f.read(), want)
+    """Parse Steam appinfo metadata from v42 shard files (Steam since 2026-11) or a legacy appinfo.vdf (v28/v29).
 
+    The shards win: Steam leaves an old appinfo.vdf behind after switching to them, and that file goes stale.
+    """
     shard_dir = os.path.join(os.path.dirname(path), "appinfo")
     shard_paths = sorted(glob.glob(os.path.join(shard_dir, "appinfo_*.vdf")))
     if not shard_paths:
-        # Preserve the previous FileNotFoundError behavior if neither layout exists.
+        # No shards: the legacy file (FileNotFoundError as before when neither layout exists).
         with open(path, "rb") as f:
             return _parse_appinfo(f.read(), want)
 
