@@ -1545,7 +1545,7 @@ Cleans up graphics data that crashes some Unreal games on the Frame.
   - `unreal-vulkan-driver-crash` (fatal): The Frame's Vulkan driver crashed on a call from Unreal.
 - **Source:** [patches/frame/vk_sanitize.py](../src/frameport/patches/frame/vk_sanitize.py)
 
-> Some engines leave the pNext of unused Vulkan attachment references uninitialized. The Frame's driver never reads it, but Lepton always loads Steam's Fossilize shader-cache layer, which follows it and crashes on the first frame (SIGSEGV in libVkLayer_fossilize.so from FVulkanRenderPass, for example Deadpool VR). Loads Vulkan through a small shim that keeps valid pointers and drops only unreadable ones or ones pointing at the wrong structure type. It also drops a depth resolve named in a subpass without a depth attachment, which crashes the Frame's driver at the first render pass (for example Metro Awakening).
+> Some engines leave the pNext of unused Vulkan attachment references uninitialized. The Frame's driver never reads it, but Lepton always loads Steam's Fossilize shader-cache layer, which follows it and crashes on the first frame (SIGSEGV in libVkLayer_fossilize.so from FVulkanRenderPass, for example Deadpool VR). Loads Vulkan through a small shim that keeps valid pointers and drops only unreadable ones or ones pointing at the wrong structure type. It also drops a depth resolve named in a subpass without a depth attachment, which crashes the Frame's driver at the first render pass (for example Metro Awakening), and removes matrix-layout decorations from non-matrix shader members, which make the Frame's driver refuse the game's real shaders (for example Transformers Beyond Reality: Redux).
 
 ### <a id="frame-vrapi_bridge"></a>VrApi → OpenXR bridge
 

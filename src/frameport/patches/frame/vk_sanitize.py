@@ -41,7 +41,9 @@ class VulkanSanitize(Patch):
                    "for example Deadpool VR). Loads Vulkan through a small shim that keeps valid pointers and drops "
                    "only unreadable ones or ones pointing at the wrong structure type. It also drops a depth resolve "
                    "named in a subpass without a depth attachment, which crashes the Frame's driver at the first "
-                   "render pass (for example Metro Awakening).")
+                   "render pass (for example Metro Awakening), and removes matrix-layout decorations from "
+                   "non-matrix shader members, which make the Frame's driver refuse the game's real shaders "
+                   "(for example Transformers Beyond Reality: Redux).")
     order = 72
     default_on = True
 

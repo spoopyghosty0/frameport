@@ -15,6 +15,9 @@
 // copied with extra words inserted at a byte offset, e.g. stores that initialize locals a shader reads before writing
 // (an undefined loop counter hung the GPU in VR4's campaign). Every other module passes through unchanged.
 // Format: vk_shader_fix=<size>:<sha256 hex>:<byte offset>:<word>,<word>,...[;<next fix>]
+// Matrix layout (always): MatrixStride/RowMajor/ColMajor decorations on non-matrix struct members are removed from
+// every module (spec-invalid there; Turnip refuses the pipeline, GitHub #349, matrix_layout.h). Valid modules pass
+// through unchanged.
 // Shader dump (vk_shader_dump=1, diagnostics): every distinct module the game creates is written once to the app's
 // files/fp_vk_shaders/ with an index of every creation (order, time), to find the shader behind a GPU hang
 // (shader_dump.h).
@@ -168,6 +171,7 @@ static int readable(const void *p, size_t n);
 #include "sha256.h"  // only run for modules whose size matches a fix, or every module with vk_shader_dump
 #include "shader_dump.h"
 #include "pipeline_log.h"
+#include "matrix_layout.h"
 
 // The fixed copy of `code` (caller frees) and its size, or NULL when no fix matches.
 static uint32_t *fixed_shader(const uint32_t *code, size_t size, size_t *out_size) {
@@ -531,6 +535,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_render_pass2_khr(VkDevice device, c
 }
 
 static int fixes_applied;
+static unsigned layout_modules;  // modules that had matrix layout decorations removed
 #define WATCH_PREFIX "vk shim"
 // Fix watch: a fix matches by exact size + SHA-256, so a game (or driver) update that changes the shader makes it
 // silently do nothing. Once per session, when fixes are configured and none has matched WATCH_SECONDS after the first
@@ -571,7 +576,21 @@ EXPORT VKAPI_ATTR VkResult VKAPI_CALL vkCreateShaderModule(VkDevice device, cons
     if (dump_on && ci) dump_module(ci->pCode, ci->codeSize);  // the game's own module, before any fix
     size_t size = 0;
     uint32_t *code = nfixes && ci && ci->pCode ? fixed_shader(ci->pCode, ci->codeSize, &size) : NULL;
-    watch_module(code != NULL);
+    int shader_fixed = code != NULL;
+    watch_module(shader_fixed);
+    unsigned layouts = 0;
+    size_t layout_size = 0;
+    uint32_t *layout = ci && ci->pCode ? strip_matrix_layout(code ? code : ci->pCode, code ? size : ci->codeSize,
+                                                             &layout_size, &layouts) : NULL;
+    if (layout) {
+        free(code);
+        code = layout;
+        size = layout_size;
+        unsigned n = __atomic_add_fetch(&layout_modules, 1, __ATOMIC_RELAXED);
+        if (n <= 5 || !(n & (n - 1)))  // the first few, then at powers of two
+            LOG("vk shim: removed %u matrix layout decoration(s) from non-matrix members (%u module(s) so far)",
+                layouts, n);
+    }
     if (!code) {
         VkResult r = real(device, ci, alloc, module);
         if (pl_on && ci && module) {
@@ -586,7 +605,7 @@ EXPORT VKAPI_ATTR VkResult VKAPI_CALL vkCreateShaderModule(VkDevice device, cons
     VkResult r = real(device, &copy, alloc, module);
     if (pl_on && module && r == VK_SUCCESS) pl_module_add(*module, ci->pCode, ci->codeSize);  // named as the game's
     free(code);
-    if (fixes_applied++ < 20) LOG("vk shim: fixed shader module (%zu -> %zu bytes): %d", ci->codeSize, size, r);
+    if (shader_fixed && fixes_applied++ < 20) LOG("vk shim: fixed shader module (%zu -> %zu bytes): %d", ci->codeSize, size, r);
     return r;
 }
 
@@ -1114,7 +1133,7 @@ static PFN_vkVoidFunction wrap(const char *name) {
     switch (wrapped_index(name)) {
     case FN_RP2: return (PFN_vkVoidFunction)vkCreateRenderPass2;
     case FN_RP2KHR: return (PFN_vkVoidFunction)create_render_pass2_khr;
-    case FN_CSM: return nfixes || dump_on || pl_on ? (PFN_vkVoidFunction)vkCreateShaderModule : NULL;  // else no detour
+    case FN_CSM: return (PFN_vkVoidFunction)vkCreateShaderModule;  // always: matrix layout cleanup
     case FN_CIMG: return spec_fixes ? (PFN_vkVoidFunction)create_image : NULL;
     case FN_PB: return spec_fixes ? (PFN_vkVoidFunction)cmd_pipeline_barrier : NULL;
     case FN_PB2: return spec_fixes ? (PFN_vkVoidFunction)cmd_pipeline_barrier2 : NULL;
