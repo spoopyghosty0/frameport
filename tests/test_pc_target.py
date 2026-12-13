@@ -33,6 +33,33 @@ def test_steam_user_most_recent(tmp_path):
     assert winhost.steam_user(fake_steam(tmp_path)) == "12345"
 
 
+def test_steam_users_with_several_accounts(tmp_path, monkeypatch):
+    """GitHub #684: a lowercase "mostrecent" key, or none at all with 2+ accounts, made the PC install fail."""
+    root = fake_steam(tmp_path)
+    (root / "userdata/777/config").mkdir(parents=True)
+    vdf = root / "config/loginusers.vdf"
+    vdf.write_text(vdf.read_text().replace('"MostRecent"\t\t"1"', '"mostrecent"\t\t"1"'))
+    monkeypatch.setattr(winhost, "_active_user", lambda: None)
+    assert winhost.steam_user(root) == "12345"
+    assert winhost.steam_users(root) == ["12345", "777", "999"]
+    vdf.write_text('"users"\n{\n}\n')
+    assert winhost.steam_user(root) is None
+    assert winhost.steam_users(root) == ["12345", "777", "999"]  # still every account: no failure
+    assert winhost.steam_user_report(root) == {"accounts": 3, "most_recent_found": False,
+                                               "signed_in_found": False}
+    monkeypatch.setattr(winhost, "_active_user", lambda: "999")  # Steam's ActiveUser while signed in
+    assert winhost.steam_user(root) == "999" and winhost.steam_users(root)[0] == "999"
+
+
+def test_active_user_parses_the_registry_value(monkeypatch):
+    monkeypatch.setattr(winhost, "reg_query", lambda key, value: "0x00000309")  # reg.exe's REG_DWORD output
+    assert winhost._active_user() == "777"
+    monkeypatch.setattr(winhost, "reg_query", lambda key, value: "777")  # winreg's int
+    assert winhost._active_user() == "777"
+    monkeypatch.setattr(winhost, "reg_query", lambda key, value: "0x0")  # Steam not running
+    assert winhost._active_user() is None
+
+
 def test_path_translation():
     if not winhost.is_wsl():
         return
@@ -74,6 +101,9 @@ def test_install_and_shortcut(tmp_path, monkeypatch):
     assert sc["LaunchOptions"] == f'/openxr "{exe_win}"'
     assert sc["tags"] == {"0": "FramePort PC VR", "1": "PC VR"} and sc["appid"] == res["appid"]
     assert sc["StartDir"].endswith('Space Game\\"')
+    # every account gets the shortcut (GitHub #684), the signed-in one is the one Play uses
+    other = vdf_mod().vdf_decode((root / "userdata/999/config/shortcuts.vdf").read_bytes())["shortcuts"]["0"]
+    assert other["appid"] == sc["appid"] and other["LaunchOptions"] == sc["LaunchOptions"]
     # OpenVR backend drops /openxr
     r2 = Recipe("rift.space_game", {"pcvr.revive": {}, "pcvr.revive_openvr": {}})
     t.install_pcvr("rift.space_game", "Space Game", game, "Space Game.exe", r2, Reporter())

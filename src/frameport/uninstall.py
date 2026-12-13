@@ -130,19 +130,21 @@ def remove_pc_shortcuts(reporter: Reporter) -> None:
     if not deps or not winhost.available():
         return
     root = winhost.steam_root()
-    user = winhost.steam_user(root) if root else None
-    if not user:
+    users = winhost.steam_users(root) if root else []
+    if not users:
         reporter.check("Steam shortcuts on this PC", None, "Steam user not found; remove them in Steam")
         return
     vdf_mod = _vdf()
-    cfg = root / "userdata" / user / "config"
     was_running = winhost.stop_steam(root)
     try:
         for pkg, dep in deps.items():
             exe = shortcut_fields(dep)[0]
-            removed = vdf_mod.remove_shortcut(str(cfg / "shortcuts.vdf"), exe)
-            for art in grid_files(cfg / "grid", dep.get("appid")):
-                art.unlink(missing_ok=True)
+            removed = False
+            for user in users:  # shortcuts go to every account (GitHub #684)
+                cfg = root / "userdata" / user / "config"
+                removed = vdf_mod.remove_shortcut(str(cfg / "shortcuts.vdf"), exe) or removed
+                for art in grid_files(cfg / "grid", dep.get("appid")):
+                    art.unlink(missing_ok=True)
             reporter.check(f"Steam shortcut: {dep.get('title') or pkg}", True if removed else None,
                            "removed" if removed else "wasn't there")
     finally:

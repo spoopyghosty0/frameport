@@ -25,7 +25,7 @@ connecting to 192.168.1.23 from /home/alice/.local/share/frameport, steam id 765
 
 @pytest.fixture(autouse=True)
 def _no_pc_steam(monkeypatch):
-    monkeypatch.setattr(redact, "pc_steam_user", lambda: None)
+    monkeypatch.setattr(redact, "pc_steam_users", lambda: ())
 
 
 # ------------------------------------------------------------------------------------------ redaction

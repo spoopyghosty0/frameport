@@ -154,7 +154,7 @@ def default(frame_info: dict | None = None) -> Redactor:
     if frame_info:
         known["host"].append(frame_info.get("hostname", ""))
         known["steam-id"] += [str(u) for u in frame_info.get("steam_users") or []]
-    known["steam-id"].append(pc_steam_user() or "")
+    known["steam-id"] += list(pc_steam_users())
     known["secret"] = secret_values()
     return Redactor(known)
 
@@ -185,13 +185,12 @@ def scrub_settings(settings: dict) -> dict:
 
 
 @lru_cache(maxsize=1)
-def pc_steam_user() -> str | None:
-    """This PC's Steam account id (Windows Steam; a few seconds under WSL, so cached)."""
+def pc_steam_users() -> tuple[str, ...]:
+    """This PC's Steam account ids, all of them (Windows Steam; a few seconds under WSL, so cached)."""
     try:
         from ..core import winhost
 
         root = winhost.steam_root() if winhost.available() else None
-        uid = winhost.steam_user(root) if root else None
-        return str(uid) if uid else None
+        return tuple(str(u) for u in winhost.steam_users(root)) if root else ()
     except Exception:  # noqa: BLE001
-        return None
+        return ()

@@ -158,19 +158,58 @@ def app_installed(root: Path, appid: str) -> bool:
     return any((lib / f"appmanifest_{appid}.acf").exists() for lib in steam_libraries(root))
 
 
-def steam_user(root: Path) -> str | None:
-    """userdata folder name (account id) of the most recent Steam login; the only one if there's just one."""
-    users = sorted(p.name for p in (root / "userdata").glob("*") if p.name.isdigit() and p.name != "0")
+def _userdata_accounts(root: Path) -> list[str]:
+    return sorted(p.name for p in (root / "userdata").glob("*") if p.name.isdigit() and p.name != "0")
+
+
+def _most_recent_login(root: Path) -> str | None:
+    """Account id of loginusers.vdf's "MostRecent" entry (Steam writes the key in either case, GitHub #684)."""
     try:
         text = (root / "config/loginusers.vdf").read_text(encoding="utf-8", errors="replace")
     except OSError:
-        text = ""
+        return None
     for sid, body in re.findall(r'"(\d{17})"\s*\{([^}]*)\}', text):
-        if re.search(r'"MostRecent"\s+"1"', body):
-            acct = str(int(sid) - STEAMID64_BASE)
-            if acct in users:
-                return acct
+        if re.search(r'"MostRecent"\s+"1"', body, re.I):
+            return str(int(sid) - STEAMID64_BASE)
+    return None
+
+
+def _active_user() -> str | None:
+    """Steam's registry value ActiveProcess/ActiveUser: the signed-in account id while Steam runs (0 otherwise)."""
+    v = reg_query(r"HKCU\Software\Valve\Steam\ActiveProcess", "ActiveUser")
+    try:
+        n = int(v, 0) if v else 0
+    except ValueError:
+        return None
+    return str(n) if n else None
+
+
+def steam_users(root: Path) -> list[str]:
+    """Every Steam account on this PC (userdata folder names = account ids), the signed-in one first: the most
+    recent login from loginusers.vdf, else Steam's ActiveUser. Shortcuts go to all of them, like the Frame agent's
+    library_users(), so a PC with several accounts no longer fails (GitHub #684)."""
+    users = _userdata_accounts(root)
+    for acct in (_most_recent_login(root), _active_user() if len(users) > 1 else None):
+        if acct and acct in users:
+            return [acct, *(u for u in users if u != acct)]
+    return users
+
+
+def steam_user(root: Path) -> str | None:
+    """The signed-in (or most recent) Steam account's userdata folder name; the only one if there's just one."""
+    users = _userdata_accounts(root)
+    for acct in (_most_recent_login(root), _active_user() if len(users) > 1 else None):
+        if acct and acct in users:
+            return acct
     return users[0] if len(users) == 1 else None
+
+
+def steam_user_report(root: Path) -> dict:
+    """For PC diagnostics: how many Steam accounts there are and whether the signed-in one was found."""
+    users = _userdata_accounts(root)
+    recent = _most_recent_login(root)
+    return {"accounts": len(users), "most_recent_found": bool(recent and recent in users),
+            "signed_in_found": bool(steam_user(root))}
 
 
 def process_running(image: str) -> bool:

@@ -102,6 +102,7 @@ class PcReviveTarget(Target):
             "platform": "wsl" if winhost.is_wsl() else "windows",
             "steam": str(root) if root else None,
             "steam_user": bool(root and winhost.steam_user(root)),
+            "steam_accounts": winhost.steam_user_report(root) if root else None,
             "steam_running": winhost.process_running("steam.exe"),
             "steamvr": bool(root and winhost.app_installed(root, winhost.STEAMVR_APPID)),
             "revive": str(revive.revive_dir()) if revive.revive_dir() else None,
@@ -215,16 +216,13 @@ class PcReviveTarget(Target):
 
         reporter.stage("Add to Steam library (this PC)")
         root = self.steam
-        user = winhost.steam_user(root) if root else None
-        if not user:
-            raise RuntimeError("could not tell which Steam user to add the games for (log in to Steam once)")
+        users = winhost.steam_users(root) if root else []
+        if not users:
+            raise RuntimeError("no Steam account found on this PC (log in to Steam once)")
         vdf_mod = _vdf()
-        vdf = root / "userdata" / user / "config" / "shortcuts.vdf"
         was_running = winhost.stop_steam(root)
         added, errors = [], []
         try:
-            grid = vdf.parent / "grid"
-            grid.mkdir(parents=True, exist_ok=True)
             for pkg in packages:
                 try:
                     dep = self._dep(pkg)
@@ -233,27 +231,37 @@ class PcReviveTarget(Target):
                     if not sources.has_art(pkg):
                         artwork.fetch(pkg, lookup=dep.get("art_lookup"))
                     art = steam_set_for(pkg)
-                    for stale in vdf_mod.prune_shortcuts(str(vdf), dep["title"], exe, (TAG, *OLD_TAGS)):
-                        from ..uninstall import grid_files
+                    got = None
+                    # every Steam account on this PC, the signed-in one first (GitHub #684: with several accounts
+                    # and no "MostRecent" login the install failed); the first account's id is the one Play uses
+                    for user in users:
+                        vdf = root / "userdata" / user / "config" / "shortcuts.vdf"
+                        grid = vdf.parent / "grid"
+                        grid.mkdir(parents=True, exist_ok=True)
+                        for stale in vdf_mod.prune_shortcuts(str(vdf), dep["title"], exe, (TAG, *OLD_TAGS)):
+                            from ..uninstall import grid_files
 
-                        for old in grid_files(grid, stale):
-                            old.unlink(missing_ok=True)
-                        reporter.log(f"removed the old Steam entry for {dep['title']} (its launch command changed)")
-                    ident = dep.get("appid") or vdf_mod.shortcut_appid(exe, dep["title"])
-                    icon = dep["exe_win"]
-                    if "icon" in art:  # Steam wants a local path for the shortcut icon
-                        icon_path = grid / f"{ident}_icon.png"
-                        shutil.copy(art["icon"], icon_path)
-                        icon = winhost.to_windows(icon_path)
-                    got = vdf_mod.upsert_shortcut(str(vdf), exe, dep["title"], start, icon, TAG, opts,
-                                                  tags=steam_tags(entry, "pc"))
-                    for kind, f in art.items():
-                        suffix = {"portrait": "p", "landscape": "", "hero": "_hero", "logo": "_logo"}.get(kind)
-                        if suffix is None:
-                            continue
-                        for old in grid.glob(f"{got}{suffix}.*"):
-                            old.unlink()
-                        shutil.copy(f, grid / f"{got}{suffix}{f.suffix}")
+                            for old in grid_files(grid, stale):
+                                old.unlink(missing_ok=True)
+                            if got is None:
+                                reporter.log(f"removed the old Steam entry for {dep['title']} "
+                                             "(its launch command changed)")
+                        ident = dep.get("appid") or vdf_mod.shortcut_appid(exe, dep["title"])
+                        icon = dep["exe_win"]
+                        if "icon" in art:  # Steam wants a local path for the shortcut icon
+                            icon_path = grid / f"{ident}_icon.png"
+                            shutil.copy(art["icon"], icon_path)
+                            icon = winhost.to_windows(icon_path)
+                        this = vdf_mod.upsert_shortcut(str(vdf), exe, dep["title"], start, icon, TAG, opts,
+                                                       tags=steam_tags(entry, "pc"))
+                        for kind, f in art.items():
+                            suffix = {"portrait": "p", "landscape": "", "hero": "_hero", "logo": "_logo"}.get(kind)
+                            if suffix is None:
+                                continue
+                            for old in grid.glob(f"{this}{suffix}.*"):
+                                old.unlink()
+                            shutil.copy(f, grid / f"{this}{suffix}{f.suffix}")
+                        got = this if got is None else got
                     if got != dep.get("appid"):  # Play starts the shortcut by this id (a renamed game keeps its own)
                         dep["appid"] = got
                         self._save_dep(pkg, dep)
@@ -342,13 +350,14 @@ class PcReviveTarget(Target):
     def uninstall(self, package, keep_data=True):
         dep = self._dep(package)
         root = self.steam
-        user = winhost.steam_user(root) if root else None
+        users = winhost.steam_users(root) if root else []
         removed = False
-        if user:
-            vdf = root / "userdata" / user / "config" / "shortcuts.vdf"
+        if users:
             was_running = winhost.stop_steam(root)
             try:
-                removed = _vdf().remove_shortcut(str(vdf), shortcut_fields(dep)[0])
+                for user in users:
+                    vdf = root / "userdata" / user / "config" / "shortcuts.vdf"
+                    removed = _vdf().remove_shortcut(str(vdf), shortcut_fields(dep)[0]) or removed
             finally:
                 if was_running:
                     winhost.start_steam(root)
