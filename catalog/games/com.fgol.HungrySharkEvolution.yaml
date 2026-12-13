@@ -2,6 +2,7 @@ package: com.fgol.HungrySharkEvolution
 title: Hungry Shark Evolution
 status: works
 notes: Phone game (2D). Tested with 14.6.0 installed from an .xapk bundle; cloud sync and Google services don't work.
+  Offline mode stops the ads.
 tested_version: 14.6.0
 engine: Unity
 xr: '?'
@@ -25,12 +26,14 @@ overport_remove:
 frame:
 - frame.unity_text_input
 - frame.hw_video_decode
+device:
+- device.offline
 verified:
-  date: '2026-10-25'
-  known_good_sha256: d912bc914ea396f19e51d1b35777232cb0a4225a5f288870916744fcaacba9b1
-  app: 1.3.1.dev675
+  date: '2026-11-09'
+  known_good_sha256: 090bb25ec3f9f80e436cbfb16713b0f8ff8acceff4fac98bcb6d3f97f5394292
+  app: 1.4.2.dev753
   overport_cli: 1.2.5
-  frame_build: '20261022.6153909'
-  agent: 123
-  issue: 486
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 608
 source_hint: Hungry+Shark+Evolution_14.6.0_APKPure

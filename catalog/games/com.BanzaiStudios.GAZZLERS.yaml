@@ -1,8 +1,8 @@
 package: com.BanzaiStudios.GAZZLERS
 title: GAZZLERS
-status: unknown
-notes: Stopped at start with "Current Platform is not supported" (GitHub issue 404); the recipe makes the game take
-  its Meta Quest path. The fix builds and applies offline; not yet checked on the Frame.
+status: works
+notes: Stopped at start with "Current Platform is not supported"; the recipe makes the game take its Meta Quest path.
+  Runs without issues (confirmed in the headset, GitHub 404).
 details: The game chooses between its Meta Quest and PICO code from SystemInfo.deviceModel and throws for any other
   device; Lepton's Android reports Valve Lepton (write-once ro.product properties). frame.gazzlers_quest_platform
   makes PlatformDeterminer.GetAndroidPlatform return Platform.Meta.
@@ -17,7 +17,7 @@ device:
 adapter:
   haptic_fix: 1
 verified:
-  date: '2026-10-23'
+  date: '2026-11-12'
   issue: 404
 updated: '2026-10-23'
 source_hint: Gazzlers

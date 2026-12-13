@@ -96,6 +96,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | FrenzyVR | Quest | ✅ Works |  |
 | Fruit Ninja | Quest | ✅ Works |  |
 | Fruit Salon | Quest | ✅ Works |  |
+| GAZZLERS | Quest | ✅ Works |  |
 | Genotype | Quest | ✅ Works |  |
 | Ghost Town | Quest | ✅ Works |  |
 | Ghostbusters: Rise of the Ghost Lord | Quest | ✅ Works |  |
@@ -155,6 +156,8 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | OrbusVR | Quest | ✅ Works |  |
 | Orcs Must Die: By The Blade | Quest | ✅ Works |  |
 | Out of Scale | Quest | ✅ Works |  |
+| OutRun Quest VR | Quest | ✅ Works |  |
+| PadelVRTraining | Quest | ✅ Works |  |
 | palazzo_santacruz | Quest | ✅ Works |  |
 | Path of the Warrior | Quest | ✅ Works |  |
 | Pistol Whip | Quest | ✅ Works |  |
@@ -167,6 +170,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Port0r: Rally VR | Quest | ✅ Works |  |
 | PowerWash Simulator VR | Quest | ✅ Works |  |
 | Punch Fit | Quest | ✅ Works |  |
+| Quantum Void | Quest | ✅ Works |  |
 | QuestCraft | Quest | ✅ Works |  |
 | QuestZDoom | Quest | ✅ Works |  |
 | RaceForNuts | Quest | ✅ Works |  |
@@ -275,6 +279,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | ExploreVR | Quest | ⚠️ Works with issues | The 3D world warps and shifts with head movement (wrong perspective). |
 | FGO VR | Quest | ⚠️ Works with issues | Audio stuttering and popping sounds |
 | Fisherman | Quest | ⚠️ Works with issues | Loading screens have corruption, but everything works otherwise. |
+| Ghost Giant | Quest | ⚠️ Works with issues | 32-bit only, runs through FramePort's 32-bit bridge (experimental). |
 | GoldenEye VR | Quest | ⚠️ Works with issues | Sound works (from the second start on some setups). |
 | GT4 Revisited | Quest | ⚠️ Works with issues | Needs your own GT4 disc image. |
 | HardBullet | Quest | ⚠️ Works with issues | Loading screens (a cube overlay) are missing or corrupted up to FramePort 1.2.1; cube_quads (next release) shows them as six panels, not confirmed in the hea… |
@@ -296,7 +301,6 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | PrimedGun Echoes | Quest | ⚠️ Works with issues | Boots; the view jitters and audio crackles (statically linked OpenXR loader, see PrimedGun v2). |
 | PrimedGun v2 | Quest | ⚠️ Works with issues | Vulkan via a statically linked Khronos OpenXR loader, which bypasses FrameBridge (the picture jumps). |
 | Puzzling Places | Quest | ⚠️ Works with issues | Works fine, but pointers dont show well on main menu, easy to work around. |
-| Quantum Void | Quest | ⚠️ Works with issues | no hands |
 | Ragnarock | Quest | ⚠️ Works with issues |  |
 | Real VR Fishing | Quest | ⚠️ Works with issues | Seems to be almost 100% functional with meta permissions enabled. |
 | Red Matter | Quest | ⚠️ Works with issues | Shows ILLEGAL COPY and quits after about 20 minutes (the game's copy-protection check; FramePort doesn't bypass it). |
@@ -318,6 +322,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Espire 1: VR Operative (Quest Edition) | Quest | ❌ Doesn't run | Mesa GL driver crash during texture upload. |
 | Gilla | Quest | ❌ Doesn't run | Stops at "This headset runs test software": the game checks Meta's licence (get_is_viewer_entitled) and device integrity, which only a Quest with Meta's serv… |
 | GOLF+ | Quest | ❌ Doesn't run | Black screen. |
+| Gorilla Tag | Quest | ❌ Doesn't run | Online-only. |
 | HITMAN 3 VR: Reloaded | Quest | ❌ Doesn't run | Vulkan driver crash (freedreno), even without Valve layers. |
 | PianoVision | Quest | ❌ Doesn't run | Starts, but needs camera hand tracking (Android games on the Frame only get hands built from the controllers) and USB MIDI from a piano, which the Frame's An… |
 | Population: ONE | Quest | ❌ Doesn't run | Online-only. |

@@ -1,0 +1,12 @@
+package: com.AnotherAxiom.GorillaTag
+title: Gorilla Tag
+status: unsupported
+notes: Online-only. Signs in to its servers with a Meta account proof that only Meta's services can issue, so the
+  login fails right after the start ("Request failed").
+tested_version: 1.1.152
+engine: Unity
+xr: OpenXR
+verified:
+  date: '2026-12-09'
+  issue: 739
+source_hint: Gorilla Tag

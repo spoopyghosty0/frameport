@@ -1,8 +1,8 @@
 package: org.outrun.quest.vr
 title: OutRun Quest VR
-status: unknown
-notes: Needs colour-space support and FrameBridge's space warp (it quits at start without them). Not yet checked on
-  the Frame with both (GitHub #336).
+status: works
+notes: Needs colour-space support and FrameBridge's space warp (it quits at start without them). Plays; some graphic
+  glitches on the car select screen and not perfectly smooth (GitHub 336).
 details: Own engine with OpenGL ES and its own OpenXR loader. It requires XR_FB_color_space (Rec.709; quit with "Rec.709
   color space unavailable") and Meta's Application SpaceWarp (quit with "AppSW recommended buffers unavailable"); the
   Frame's runtime offers neither in a usable form. fb_color_space offers the colour-space extension; space_warp_emul
@@ -15,6 +15,8 @@ adapter:
   fb_color_space: 1
   space_warp_emul: 1
 verified:
+  date: '2026-11-11'
   issue: 336
-updated: '2026-10-24'
+updated: '2026-12-12'
+min_app: 1.4.1
 source_hint: OutRunQuest-VR-v0.4.25-music-indicators-arm64

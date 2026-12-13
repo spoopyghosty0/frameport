@@ -6,6 +6,7 @@ engine: Unreal
 xr: VrApi
 status: works
 notes: 32-bit only (armeabi-v7a), runs through FramePort's 32-bit bridge (experimental). Plays in the headset.
+  Colours look too bright and shadows are missing (GitHub 730).
 details: 'Unreal Engine 4 NativeActivity with OVRPlugin + VrApi, GLES. Needed DT_ANDROID_RELR relocations in the 32-bit
   loader (it crashed at start) and the VrApi bridge''s frame pacing: the Frame''s runtime can return from
   xrWaitFrame early, and this light game then ran at ~120 fps on a 90 Hz display, so the scene slid and snapped
@@ -18,3 +19,4 @@ pcvr_alternative: Rift (Meta PC) version via Revive + SteamVR.
 verified:
   date: '2026-10-14'
 min_app: 1.2.0
+updated: '2026-12-12'

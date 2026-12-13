@@ -1,0 +1,26 @@
+package: com.PadelVirtualRealitySL.padelvrtraining
+title: PadelVRTraining
+status: works
+notes: Controllers work since FramePort 1.4.1; an Android window shows briefly before the game starts.
+tested_version: 0.9.12
+engine: Unity
+xr: OpenXR
+frame:
+- frame.meta_permissions
+- frame.photon_voice_audio_route
+- frame.vivox_audio_route
+- frame.unity_text_input
+- frame.hw_video_decode
+- frame.oculusos
+device:
+- device.text_input_window
+adapter:
+  controller_models: 1
+  haptic_fix: 1
+  scene_emul: 1
+verified:
+  date: '2026-11-10'
+  app: 1.4.1
+  issue: 476
+min_app: 1.4.1
+source_hint: PadelVR Training

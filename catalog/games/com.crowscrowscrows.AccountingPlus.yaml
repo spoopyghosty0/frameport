@@ -1,18 +1,22 @@
 package: com.crowscrowscrows.AccountingPlus
 title: Accounting+
 status: works
-notes: Plays normally, including the "press any button" screen after choosing to sit or stand.
+notes: Plays normally, including the "press any button" screen after choosing to sit or stand. Needs the Quest 2
+  headset model (with another model the controllers stop at the sit/stand screen).
 details: Unity 2017.4 built-in Oculus support. frame.unity_oculus_check gets VR started (Meta's system-app check and
   the frame wait its legacy loop never makes, libfp_ovrp.so), ~72 fps. The motion warning after the stance selection
   waits for a mouse click (Input.GetMouseButtonDown), which a Quest delivers for the controller press and Lepton never
   does; the same library now counts a newly pressed trigger or A/B/X/Y as that click.
-tested_version: 1.24.35
+tested_version: 1.24.36
 engine: Unity
 xr: VrApi
 frame:
 - frame.unity_oculus_check
+headset_model: quest2
 verified:
-  date: '2026-10-06'
-updated: '2026-10-06'
-min_app: 0.11.0
+  date: '2026-12-03'
+  app: 1.4.2.dev753
+  issue: 720
+updated: '2026-12-12'
+min_app: 1.4.2
 source_hint: Accounting+

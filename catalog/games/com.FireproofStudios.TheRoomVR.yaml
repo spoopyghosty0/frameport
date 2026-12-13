@@ -1,7 +1,8 @@
 package: com.FireproofStudios.TheRoomVR
 title: The Room VR
 status: works
-notes: Plays normally (it used to stay on a grey screen).
+notes: Plays normally (it used to stay on a grey screen). Colours look far too bright (sRGB-encoded twice, GitHub
+  734).
 details: Unity 2018.4 with built-in Oculus support. It started VR only with frame.unity_oculus_check, then Unity's
   render thread crashed in the GL driver (Zink) when OVROverlay copied a 4x4 fade texture into its overlay layer;
   frame.unity_no_overlay_copy skips that copy (the fade still works). frame.unity_runtime_msaa_off keeps the eye buffer
@@ -20,6 +21,6 @@ device:
 verified:
   date: '2026-10-05'
   issue: 38
-updated: '2026-10-05'
+updated: '2026-12-12'
 min_app: 0.11.0
 source_hint: The Room VR

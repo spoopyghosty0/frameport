@@ -17,11 +17,11 @@ adapter:
   scene_emul: 1
 foveation: tracked
 verified:
-  date: '2026-10-14'
-  known_good_sha256: 63020505f27af3d463798679999000e2d9bc671e72913138a16171461e3c95d2
-  app: 1.1.1
+  date: '2026-11-21'
+  known_good_sha256: 7a9b356fbd90c321505ba5dbd0d7dc27d83132e7ea18408b30b37435c72345a3
+  app: 1.4.1
   overport_cli: 1.2.5
-  frame_build: '20261007.6125817'
-  agent: 88
-  issue: 304
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 671
 source_hint: Ocean Rift
