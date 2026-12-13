@@ -221,6 +221,20 @@ class OculusUnreal(_PcvrPatch):
         return _rift(analysis) and analysis.engine == "Unreal"
 
 
+class SteamvrRuntime(_PcvrPatch):
+    id = "pcvr.steamvr_runtime"
+    title = "Report SteamVR as the OpenXR runtime (Frame)"
+    description = ("For games that only start when Windows' OpenXR runtime is SteamVR (VR-Kanojo stops before its main "
+                   "menu otherwise): before each start on the Frame, FramePort puts a SteamVR OpenXR manifest "
+                   "(steamxr_win64.json, loading Proton's wineopenxr) in Steam's SteamVR folder and makes it the "
+                   "game's OpenXR runtime in its Proton prefix (ActiveRuntime). The first start creates the prefix "
+                   "first. Only for games whose recipe needs it. Ignored on this PC.")
+    order = 26
+
+    def detect(self, analysis):
+        return None  # a check inside the game's own code: recipes switch it on
+
+
 class ProtonLog(_PcvrPatch):
     id = "pcvr.proton_log"
     title = "Proton debug log (Frame)"
@@ -289,7 +303,7 @@ class VrOverlay(_PcvrPatch):
 
 
 for _cls in (VrOverlay, RepackLauncher, LaunchArgs, Revive, ReviveOpenVR, LibovrRedirect, NoCrashReporter, OculusUnreal,
-             XrTimefix, X87Precision, MonoModded, ProtonLog, ProtonTool, ProtonEnv, SteamvrTuning):
+             XrTimefix, X87Precision, MonoModded, SteamvrRuntime, ProtonLog, ProtonTool, ProtonEnv, SteamvrTuning):
     register(_cls)
 
 

@@ -1099,6 +1099,11 @@
   "title": "Revive: SteamVR (OpenVR) backend on PC",
   "group": "PC VR (Proton and Revive)"
  },
+ "pcvr.steamvr_runtime": {
+  "anchor": "pcvr-steamvr_runtime",
+  "title": "Report SteamVR as the OpenXR runtime (Frame)",
+  "group": "PC VR (Proton and Revive)"
+ },
  "pcvr.steamvr_tuning": {
   "anchor": "pcvr-steamvr_tuning",
   "title": "Automatic SteamVR performance settings (this PC)",

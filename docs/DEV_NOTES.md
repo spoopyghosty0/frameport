@@ -418,6 +418,15 @@ Rift games tried on the Frame: Rick and Morty (SteamVR build, no Revive: "OpenVR
 before — confirm in the headset), Lies Beneath (Oculus Store UE 4.23 build: delay-loads `LibOVRPlatform64_1.dll` =
 Platform SDK → crash 0xc06d007e; needs the Oculus app, FramePort doesn't replace it; also OVRPlugin's LibOVR shim
 reports "Unable to load LibOVRRT DLL" before any OpenXR call — likely needs a real Oculus runtime install, unverified).
+`pcvr.steamvr_runtime` (recipe-only, #694 VR-Kanojo 2025): games that check the prefix's OpenXR runtime "is SteamVR"
+(ActiveRuntime == `<first libraryfolders.vdf path>\steamapps\common\SteamVR\steamxr_win64.json`). launch.sh runs
+`agent _steamvr_runtime <pkg>` before Proton: writes that manifest (Proton's `C:\openxr\wineopenxr64.json` runtime,
+renamed SteamVR; a foreign file there is left alone) and sets ActiveRuntime in `compatdata/pfx/system.reg` (wineserver
+isn't running then); a missing prefix is created first (Proton runs `cmd.exe /c exit` without SteamGameId). Unverified:
+whether Proton's steam helper rewrites ActiveRuntime during a start (the reporter's manual edit held); the launch.log
+line `OpenXR runtime set to SteamVR's manifest … (was …)` shows the value it replaced.
+PC VR launch tests (#697) fail a game whose exe (or another program from its `game/` folder other than a crash handler)
+is gone for two checks while Proton keeps the unit up (`game_exited_at`); Linux apps likewise (3 checks).
 Launch tests ignore log files older than the launch (stale Proton/game logs used to be triaged). Revive injector CLI: `ReviveInjector.exe [/openxr] <exe path>`
 (joins args; logs to `%LOCALAPPDATA%\Revive\ReviveInjector.txt`). On WSL, run Windows programs from Windows paths
 (`\\wsl$` is unreliable), so PC mode copies Revive to `%LOCALAPPDATA%\FramePort`.

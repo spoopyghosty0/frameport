@@ -208,6 +208,7 @@ SUMMARIES = {
                           "emulator (slower floating-point math).",
     "pcvr.mono_modded": "For old Unity games with mods: keeps the Frame's x86 emulator from breaking the mods' "
                         "patched code.",
+    "pcvr.steamvr_runtime": "Lets games that insist on SteamVR as the OpenXR runtime start on the Frame.",
     "pcvr.vr_overlay": "Lets SteamVR on the Frame show this overlay app over your games (and start it with SteamVR).",
     "pcvr.proton_log": "Writes a detailed Proton log for troubleshooting.",
     "pcvr.proton_tool": "Which Proton runs the game on the Frame. Stable is smoother; try Experimental if the game "

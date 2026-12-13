@@ -7693,7 +7693,7 @@ mkdir -p "$STEAM_COMPAT_DATA_PATH" "$STEAM_COMPAT_SHADER_PATH"
 cd "$base/game"{workdir}
 echo "FramePort: launching {pkg} with {tool}" >"$base/launch.log"
 {plays_start}
-exec {command} >>"$base/launch.log" 2>&1
+{pre_launch}exec {command} >>"$base/launch.log" 2>&1
 """
 
 
@@ -7796,7 +7796,7 @@ def merge_fex_config(path, keys, env=None):
 
 
 def write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive, env, xr_layer=False, game_args=(),
-                          oculus_hmd=False, vr=True, fex_config=None):
+                          oculus_hmd=False, vr=True, fex_config=None, steamvr_runtime=False):
     exe = os.path.join(base, "game", exe_rel)
     prefix = compat_command(tool["dir"])
     injector = os.path.join(base, "revive", "ReviveInjector.exe")
@@ -7821,12 +7821,174 @@ def write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive
         # Proton sets up VR (vrclient, wineopenxr) only when SteamGameId is set: a flat Windows game goes without
         steam_game_id=f"export SteamGameId={appid}\n" if vr else "",
         xr_layer=XR_LAYER_ENV if xr_layer else "", plays_start=plays_lines(anchor)[0],
+        pre_launch=(f"python3 {shlex.quote(os.path.abspath(__file__))} _steamvr_runtime {shlex.quote(pkg)} "
+                    '>>"$base/launch.log" 2>&1 || true\n') if steamvr_runtime else "",
         command=" ".join(shlex.quote(a) for a in argv))
     path = os.path.join(anchor, "launch.sh")
     with open(path + ".tmp", "w") as f:
         f.write(text)
     os.chmod(path + ".tmp", 0o755)
     os.replace(path + ".tmp", path)
+
+
+# SteamVR as the prefix's OpenXR runtime (patch pcvr.steamvr_runtime, GitHub #694). Some games only start when the
+# prefix's OpenXR runtime "is SteamVR": VR-Kanojo (2025) compares HKLM\Software\Khronos\OpenXR\1 ActiveRuntime with
+# <first Steam library>\steamapps\common\SteamVR\steamxr_win64.json and stops before its main menu otherwise. Proton
+# registers its own C:\openxr\wineopenxr64.json. Before each start the launcher runs _steamvr_runtime: a
+# steamxr_win64.json at that path that loads the same wineopenxr.dll (copied from Proton's manifest) and the prefix's
+# ActiveRuntime pointing at it. A prefix that doesn't exist yet (the first start) is created first (Proton runs
+# cmd.exe once, without VR), so the first start passes too. The manifest is shared by every game and stays.
+STEAMVR_WIN_MANIFEST = "steamapps/common/SteamVR/steamxr_win64.json"
+OPENXR_REG_KEY = "Software\\Khronos\\OpenXR\\1"
+WINEOPENXR_DLL = "C:\\windows\\system32\\wineopenxr.dll"
+
+
+def steamvr_win_manifest():
+    """Where a Windows game looks for SteamVR's OpenXR manifest: the first library in Steam's libraryfolders.vdf
+    (folder "0", Steam's own folder), as that file names it."""
+    try:
+        with open(os.path.join(STEAM, "steamapps/libraryfolders.vdf"), encoding="utf-8", errors="replace") as f:
+            m = re.search(r'"path"\s+"([^"]+)"', f.read())
+    except OSError:
+        m = None
+    root = m[1].replace("\\\\", "\\") if m else STEAM
+    return os.path.join(root, STEAMVR_WIN_MANIFEST)
+
+
+def steamvr_win_manifest_text(prefix):
+    """steamxr_win64.json: Proton's own wineopenxr manifest (C:\\openxr\\wineopenxr64.json in the prefix) named
+    SteamVR, else the same with wineopenxr.dll's usual path."""
+    runtime = {}
+    try:
+        with open(os.path.join(prefix, "drive_c/openxr/wineopenxr64.json")) as f:
+            runtime = json.load(f).get("runtime") or {}
+    except (OSError, ValueError, AttributeError):
+        pass
+    lib = runtime.get("library_path") if isinstance(runtime, dict) else None
+    if not isinstance(lib, str) or not lib.lower().endswith("wineopenxr.dll"):
+        lib = WINEOPENXR_DLL
+    data = {"file_format_version": "1.0.0",
+            "runtime": {"name": "SteamVR", "library_path": lib, "VALVE_runtime_is_steamvr": True}}
+    return json.dumps(data, indent=4) + "\n"
+
+
+def reg_escape(value):
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def reg_set_string(text, key, name, value, now=None):
+    """Wine registry file text (system.reg) with the string value name=value under key (created when missing).
+    Returns (new text, the previous value or None)."""
+    line = f'"{reg_escape(name)}"="{reg_escape(value)}"'
+    head = re.compile(r"^\[" + re.escape(reg_escape(key)) + r"\](?:[ \t]+\d+)?[ \t]*$", re.M | re.I)
+    m = head.search(text)
+    if not m:
+        now = time.time() if now is None else now
+        filetime = int((now + 11644473600) * 10_000_000)
+        sep = "" if not text or text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
+        return text + f"{sep}[{reg_escape(key)}] {int(now)}\n#time={filetime:x}\n{line}\n", None
+    end = text.find("\n[", m.end())
+    end = len(text) if end < 0 else end + 1
+    body = text[m.end():end]
+    value_re = re.compile(r'^"' + re.escape(reg_escape(name)) + r'"=(.*)$', re.M | re.I)
+    old = value_re.search(body)
+    if old:
+        prev = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', old[1].strip())
+        prev = re.sub(r"\\(.)", r"\1", prev[1]) if prev else old[1]
+        body = body[:old.start()] + line + body[old.end():]
+    else:
+        prev = None
+        lines = body.split("\n")  # body starts with the header's own "\n"
+        at = 1
+        while at < len(lines) and lines[at].startswith("#"):
+            at += 1
+        lines.insert(at, line)
+        body = "\n".join(lines)
+    return text[:m.end()] + body + text[end:], prev
+
+
+def init_pcvr_prefix(dep, tool):
+    """Create a game's Proton prefix (Proton runs cmd.exe once, without VR) so its registry can be set before the
+    game's first start. True when the prefix has a registry afterwards."""
+    base = dep["base"]
+    prefix = os.path.join(base, "compatdata/pfx")
+    os.makedirs(os.path.join(base, "compatdata"), exist_ok=True)
+    env = dict(os.environ, STEAM_COMPAT_DATA_PATH=os.path.join(base, "compatdata"),
+               STEAM_COMPAT_CLIENT_INSTALL_PATH=STEAM, STEAM_COMPAT_INSTALL_PATH=os.path.join(base, "game"),
+               STEAM_COMPAT_LIBRARY_PATHS=base, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}")
+    env.setdefault("SteamAppId", str(dep.get("appid", "")))
+    env.setdefault("STEAM_COMPAT_APP_ID", str(dep.get("appid", "")))
+    env.pop("SteamGameId", None)  # no VR setup for this run
+    env.pop("PROTON_LOG", None)
+    for k, v in session_env().items():
+        env.setdefault(k, v)
+    cmd = compat_command(tool["dir"]) + ["c:\\windows\\system32\\cmd.exe", "/c", "exit"]
+    run_tree(cmd, env, base, os.path.join(base, "prefix-init.log"), 600)
+    stop_prefix(tool, prefix)  # wineserver writes the registry files as it ends
+    return os.path.isfile(os.path.join(prefix, "system.reg"))
+
+
+def apply_steamvr_runtime(dep, tool=None, init=True):
+    """pcvr.steamvr_runtime before a start: the SteamVR manifest + the prefix's ActiveRuntime. Returns a status dict
+    (also printed to launch.log by _steamvr_runtime)."""
+    base = dep["base"]
+    prefix = os.path.join(base, "compatdata/pfx")
+    manifest = steamvr_win_manifest()
+    text = steamvr_win_manifest_text(prefix)
+    out = {"manifest": manifest, "active_runtime": windows_path(manifest)}
+    try:
+        with open(manifest) as f:
+            have = f.read()
+    except OSError:
+        have = None
+    if have is not None and have != text:
+        try:
+            lib = (json.loads(have).get("runtime") or {}).get("library_path", "")
+        except (ValueError, AttributeError):
+            lib = ""
+        if not str(lib).lower().endswith("wineopenxr.dll"):  # someone else's file: not ours to change or point at
+            return dict(out, error=f"{manifest} exists and doesn't load wineopenxr.dll; left as it is")
+    if have != text:
+        os.makedirs(os.path.dirname(manifest), exist_ok=True)
+        with open(manifest + ".tmp", "w") as f:
+            f.write(text)
+        os.replace(manifest + ".tmp", manifest)
+        out["manifest_written"] = True
+    reg = os.path.join(prefix, "system.reg")
+    if not os.path.isfile(reg) and init:
+        tool = tool or next((t for t in proton_tools() if t["name"] == dep.get("proton")), None)
+        if tool and tool.get("dir"):
+            out["prefix_created"] = init_pcvr_prefix(dep, tool)
+    if not os.path.isfile(reg):
+        return dict(out, error="the game's Proton prefix doesn't exist yet")
+    with open(reg, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        current = f.read()
+    new, prev = reg_set_string(current, OPENXR_REG_KEY, "ActiveRuntime", out["active_runtime"])
+    out["previous"] = prev
+    if new != current:
+        with open(reg + ".tmp", "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(new)
+        shutil.copymode(reg, reg + ".tmp")
+        os.replace(reg + ".tmp", reg)
+        out["registry_written"] = True
+    return out
+
+
+def steamvr_runtime_main(pkg):
+    """The launcher's _steamvr_runtime step: never stops the game from starting."""
+    try:
+        dep = deployment(check_pkg(pkg)) or {}
+        if dep.get("kind") != "pcvr":
+            return
+        res = apply_steamvr_runtime(dep)
+    except Exception as e:  # noqa: BLE001 - the game starts anyway
+        print(f"FramePort: SteamVR runtime check: {e}")
+        return
+    if res.get("error"):
+        print(f"FramePort: SteamVR runtime check: {res['error']}")
+    else:
+        print(f"FramePort: OpenXR runtime set to SteamVR's manifest {res['active_runtime']}"
+              + (f" (was {res['previous']})" if res.get("previous") not in (None, res["active_runtime"]) else ""))
 
 
 def set_crash_reporter(base, enabled):
@@ -7930,8 +8092,10 @@ def cmd_finalize_pcvr(args):
     set_crash_reporter(base, enabled=not args.get("no_crash_reporter"))
     set_libovr_redirect(base, exe_rel, enabled=bool(args.get("libovr_redirect")), bundled=not revive)
     vr = args.get("vr", True) is not False  # False: a flat Windows game (no VR at all)
+    steamvr_runtime = bool(args.get("steamvr_runtime"))
     write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive, args.get("env"), xr_layer,
-                          args.get("game_args") or [], oculus_hmd, vr=vr, fex_config=args.get("fex_config"))
+                          args.get("game_args") or [], oculus_hmd, vr=vr, fex_config=args.get("fex_config"),
+                          steamvr_runtime=steamvr_runtime)
     art_in = os.path.join(base, "incoming-artwork")
     if os.path.isdir(art_in):
         shutil.rmtree(os.path.join(anchor, "artwork"), ignore_errors=True)
@@ -7940,6 +8104,7 @@ def cmd_finalize_pcvr(args):
            "tags": args.get("tags") or [],
            "sha256": args.get("exe_sha256"), "revive": revive, "revive_version": args.get("revive_version"),
            "proton": tool["name"], "xr_layer": xr_layer, "oculus_hmd": oculus_hmd, "vr": vr,
+           "steamvr_runtime": steamvr_runtime,
            "libovr_redirect": bool(args.get("libovr_redirect")),
            "launcher": {"env": args.get("env") or {}, "game_args": args.get("game_args") or [],
                         "fex_config": fex_config_keys(args.get("fex_config"))},
@@ -8896,7 +9061,8 @@ def rebase_launcher(dep, anchor, new):
             write_proton_launcher(anchor, new, pkg, dep.get("title") or pkg, dep["appid"], tool, dep["exe"],
                                   dep.get("revive", True), launcher.get("env"), dep.get("xr_layer"),
                                   launcher.get("game_args") or [], dep.get("oculus_hmd"), vr=dep.get("vr", True),
-                                  fex_config=launcher.get("fex_config"))
+                                  fex_config=launcher.get("fex_config"),
+                                  steamvr_runtime=dep.get("steamvr_runtime", False))
             return
         text = replace_path(text, old, new)
     else:
@@ -13157,6 +13323,9 @@ def main():
         return 0
     if len(sys.argv) >= 4 and sys.argv[1] == "_extra_folder":
         print(extra_folder(sys.argv[2], check_pkg(sys.argv[3]), os.environ.get(FOLDER_ENV, "")))
+        return 0
+    if len(sys.argv) >= 3 and sys.argv[1] == "_steamvr_runtime":
+        steamvr_runtime_main(sys.argv[2])
         return 0
     if len(sys.argv) >= 4 and sys.argv[1] == "_gamepad_links":
         gamepad_links(sys.argv[2], sys.argv[3])
