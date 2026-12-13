@@ -38,3 +38,4 @@ verified:
   agent: 125
   issue: 509
 source_hint: Plex
+min_app: 1.4.3
