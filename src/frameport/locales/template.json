@@ -2016,7 +2016,7 @@
  "Suggested by FramePort from the game's engine": "",
  "Suggested for this game": "",
  "Suomi": "",
- "Supersampling for all games at once: games render at this multiple of their own resolution. A tested recipe that sets a resolution for its game (e.g. a lower one for a heavy game) keeps it, and a value you set in a game's Game settings always wins. Saving Game settings with the default's value makes the game follow the default again.": "",
+ "Supersampling for all games at once: games render at this multiple of their own resolution. A tested recipe that sets a resolution for its game (for example a lower one for a heavy game) keeps it, and a value you set in a game's Game settings always wins. Saving Game settings with the default's value makes the game follow the default again.": "",
  "Svenska": "",
  "Swap eyes": "",
  "Swap left/right views (diagnostic).": "",
