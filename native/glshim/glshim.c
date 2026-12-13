@@ -195,8 +195,11 @@ static void count_draw(void) {
     maybe_dump();
     pthread_mutex_unlock(&stats_lock);
 }
-static void w_compile(GLuint sh) {
-    r_compile(sh);
+// A failed compile is logged with Mesa's message and the lines it names (the first 40 failures), for engines that
+// look glCompileShader up (w_compile) and for those that import it directly (glCompileShader below, GitHub #733:
+// QuakeQuest's darkplaces prints its own shader errors only to its in-game console).
+static void report_compile(GLuint sh) {
+    if (!r_getShaderiv || !r_shaderLog) return;
     GLint ok = 1;
     r_getShaderiv(sh, GL_COMPILE_STATUS, &ok);
     if (!ok) {
@@ -228,9 +231,12 @@ static void w_compile(GLuint sh) {
         free(src);
     }
 }
-static void w_link(GLuint prog) {
-    r_link(prog);
-    forget_program(prog);
+static void w_compile(GLuint sh) {
+    r_compile(sh);
+    report_compile(sh);
+}
+static void report_link(GLuint prog) {
+    if (!r_getProgramiv || !r_programLog) return;
     GLint ok = 1;
     r_getProgramiv(prog, GL_LINK_STATUS, &ok);
     if (!ok && shader_logs < 40) {
@@ -239,6 +245,11 @@ static void w_link(GLuint prog) {
         r_programLog(prog, sizeof(log) - 1, NULL, log);
         LOG("PROGRAM LINK FAILED %u: %s", prog, log);
     }
+}
+static void w_link(GLuint prog) {
+    r_link(prog);
+    forget_program(prog);
+    report_link(prog);
 }
 static void w_bindFb(GLenum t, GLuint fb) {
     r_bindFb(t, fb);
@@ -284,6 +295,7 @@ static void w_blit(GLint a, GLint b, GLint c, GLint d, GLint e, GLint f, GLint g
 // ---- per-game fixes: the real functions (from libGLESv3 / libEGL, whatever the game imports or looks up)
 static struct {
     void (*ShaderSource)(GLuint, GLsizei, const GLchar *const *, const GLint *);
+    void (*CompileShader)(GLuint);
     void (*GetShaderiv)(GLuint, GLenum, GLint *);
     void (*LinkProgram)(GLuint);
     void (*ProgramBinary)(GLuint, GLenum, const void *, GLsizei);
@@ -594,8 +606,14 @@ static void init(void) {
     REAL(VertexAttribI4i, "glVertexAttribI4i") REAL(VertexAttribI4ui, "glVertexAttribI4ui")
     REAL(BindBuffer, "glBindBuffer") REAL(DrawArrays, "glDrawArrays") REAL(DrawElements, "glDrawElements")
     REAL(DrawArraysInstanced, "glDrawArraysInstanced") REAL(DrawElementsInstanced, "glDrawElementsInstanced")
-    REAL(DrawRangeElements, "glDrawRangeElements")
+    REAL(DrawRangeElements, "glDrawRangeElements") REAL(CompileShader, "glCompileShader")
 #undef REAL
+    // the compile / link reports for engines that import these directly (the lookup path sets them too)
+    if (gles && !r_getShaderiv) r_getShaderiv = (PFN_GSIV)dlsym(gles, "glGetShaderiv");
+    if (gles && !r_getProgramiv) r_getProgramiv = (PFN_GSIV)dlsym(gles, "glGetProgramiv");
+    if (gles && !r_shaderLog) r_shaderLog = (PFN_GLOG)dlsym(gles, "glGetShaderInfoLog");
+    if (gles && !r_programLog) r_programLog = (PFN_GLOG)dlsym(gles, "glGetProgramInfoLog");
+    if (gles && !r_shaderSource) r_shaderSource = (PFN_GLOG)dlsym(gles, "glGetShaderSource");
     d.GetCurrentContext = egl ? dlsym(egl, "eglGetCurrentContext") : NULL;
     static const char *const engines[] = {"libunity.so", "libUE4.so", "libUnreal.so"};
     int engine_found = 0;
@@ -753,10 +771,18 @@ EXPORT void glShaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, 
     }
     d.ShaderSource(sh, count, strs, lens);
 }
+EXPORT void glCompileShader(GLuint sh) {
+    pthread_once(&once, init);
+    if (!d.CompileShader) return;
+    d.CompileShader(sh);
+    report_compile(sh);
+}
 EXPORT void glLinkProgram(GLuint p) {
     pthread_once(&once, init);
-    if (d.LinkProgram) d.LinkProgram(p);
+    if (!d.LinkProgram) return;
+    d.LinkProgram(p);
     forget_program(p);
+    report_link(p);
 }
 EXPORT void glProgramBinary(GLuint p, GLenum f, const void *b, GLsizei n) {
     pthread_once(&once, init);

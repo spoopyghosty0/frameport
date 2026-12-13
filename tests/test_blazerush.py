@@ -276,6 +276,9 @@ def test_gl_shim_fixes_against_a_stand_in_gl(tmp_path):
     assert "GLShim: highp: vertex shader 1: 3 mediump -> highp" in run.stderr
     assert "GLShim: int attribs: program 1 has integer input inBoneIndices (unsigned) at location 3" in run.stderr
     assert "location 3: floats -> glVertexAttribIPointer" in run.stderr and "location 3: back to floats" in run.stderr
+    # GitHub #733: directly imported glCompileShader reports a failure with Mesa's message and the line it names
+    assert "SHADER COMPILE FAILED 4: 0:2(5): error: fake failure" in run.stderr
+    assert "line 2: void main() { FAILME }" in run.stderr and "SHADER COMPILE FAILED 3" not in run.stderr
     run = subprocess.run([*cmd, "off"], capture_output=True, text=True, env=env)
     assert run.returncode == 0, run.stdout + run.stderr
     assert "per-game fixes" not in run.stderr and "int attribs" not in run.stderr

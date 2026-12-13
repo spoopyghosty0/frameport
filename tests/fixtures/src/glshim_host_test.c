@@ -170,6 +170,16 @@ int main(int argc, char **argv) {
     fake_program(1, 1, 2, names2, types2, locs1);
     glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, NULL);
     CHECK(last->integer[3] == 0, "per-context reflection: %d", last->integer[3]);
+    // a compile failure of an engine that imports glCompileShader directly is logged (GitHub #733)
+    S(PFNGLCOMPILESHADERPROC, glCompileShader);
+    CHECK(glCompileShader != NULL, "the shim exports glCompileShader");
+    if (glCompileShader) {
+        const char *bad[1] = {"precision mediump float;\nvoid main() { FAILME }\n"};
+        fake_shader(4, GL_FRAGMENT_SHADER);
+        glShaderSource(4, 1, bad, NULL);
+        glCompileShader(4);
+        glCompileShader(3);  // compiles: nothing logged
+    }
     fprintf(stderr, "glshim host test (%s): %d failure(s)\n", argv[3], failures);
     return failures ? 1 : 0;
 }

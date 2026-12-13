@@ -6,6 +6,7 @@
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>
 #include <dlfcn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -75,7 +76,23 @@ API void glShaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, con
     }
     shader_counts[sh] = count;
 }
-API void glGetShaderiv(GLuint sh, GLenum pname, GLint *v) { *v = pname == GL_SHADER_TYPE ? (GLint)shader_types[sh] : 1; }
+// a shader whose source has "FAILME" fails to compile, with a Mesa-style message naming its line 2
+static int shader_failed[NOBJ];
+API void glCompileShader(GLuint sh) { shader_failed[sh] = shader_sources[sh] && strstr(shader_sources[sh], "FAILME"); }
+API void glGetShaderiv(GLuint sh, GLenum pname, GLint *v) {
+    if (pname == GL_COMPILE_STATUS) *v = !shader_failed[sh];
+    else if (pname == GL_SHADER_SOURCE_LENGTH) *v = shader_sources[sh] ? (GLint)strlen(shader_sources[sh]) + 1 : 0;
+    else *v = pname == GL_SHADER_TYPE ? (GLint)shader_types[sh] : 1;
+}
+API void glGetShaderInfoLog(GLuint sh, GLsizei cap, GLsizei *len, GLchar *log) {
+    (void)sh;
+    snprintf(log, (size_t)cap, "0:2(5): error: fake failure");
+    if (len) *len = (GLsizei)strlen(log);
+}
+API void glGetShaderSource(GLuint sh, GLsizei cap, GLsizei *len, GLchar *src) {
+    snprintf(src, (size_t)cap, "%s", shader_sources[sh] ? shader_sources[sh] : "");
+    if (len) *len = (GLsizei)strlen(src);
+}
 API void glLinkProgram(GLuint p) { programs[p].linked = 1; }
 API void glProgramBinary(GLuint p, GLenum f, const void *b, GLsizei n) { (void)f; (void)b; (void)n; programs[p].linked = 1; }
 API void glDeleteProgram(GLuint p) { memset(&programs[p], 0, sizeof(programs[p])); }
