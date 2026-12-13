@@ -19,6 +19,9 @@ def launch_test(frame: Frame, package: str, reporter: Reporter, seconds: int = 4
     result = triage(log, res["state"], package, crash=crash[-256 * 1024:], headless=True)
     reporter.check("Process", res["state"] == "RUNNING" or (None if result.headless_end else False),
                    f"{res['state']} after {res['elapsed']}s"
+                   # newer agents: the game's own process ended while its launcher (Proton) stayed up (#697)
+                   + (f" (the game's process ended after {res['game_exited_at']}s; its launcher was still running)"
+                      if res.get("game_exited_at") else "")
                    + (f" (after {result.headless_end}: expected without the headset)" if result.headless_end else ""))
     for m in result.milestones:
         reporter.check(m, True)

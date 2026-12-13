@@ -2215,6 +2215,48 @@ def test_launch_test_window_starts_when_the_app_starts(monkeypatch, tmp_path):
     assert res["state"] == "RUNNING" and res["elapsed"] >= 90 + 45
 
 
+def test_pcvr_game_alive_ignores_crash_handlers_and_helpers():
+    """GitHub #697: what counts as the PC VR game still running."""
+    spec = importlib.util.spec_from_file_location("alive_agent", AGENT)
+    a = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(a)
+    base = "/home/u/Games/rift.game"
+    game = r"Z:\home\u\Games\rift.game\game\VRGame.exe -vrmode openxr"
+    assert a.pcvr_game_alive([game], "VRGame.exe", base)
+    assert a.pcvr_game_alive([r"C:\Program Files\VRGAME.EXE"], "VRGame.exe", base)  # Wine's case, other drive
+    # a launcher in the game folder that handed over to another exe
+    assert a.pcvr_game_alive([r"Z:\home\u\Games\rift.game\game\bin\Real.exe"], "Launcher.exe", base)
+    left = [r"C:\windows\system32\winedbg.exe --auto 32", r"C:\windows\system32\services.exe",
+            r"Z:\home\u\Games\rift.game\game\UnityCrashHandler64.exe --attach 1",
+            r"Z:\home\u\Games\rift.game\helpers\fp_oculushmd.exe Z:\...\VRGame2.exe",
+            r"Z:\home\u\Games\rift.game\revive\ReviveInjector.exe /openxr x"]
+    assert not a.pcvr_game_alive(left, "VRGame.exe", base)
+    assert not a.pcvr_game_alive([], "VRGame.exe", base)
+
+
+@pytest.mark.parametrize("dies_at", [12, None])
+def test_pcvr_launch_test_notices_the_game_exiting(monkeypatch, tmp_path, dies_at):
+    """GitHub #697: a game that crashed 12 s in passed, as Proton kept the launcher's unit up."""
+    a = load_agent(monkeypatch, tmp_path)
+    base = tmp_path / "base"
+    base.mkdir()
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(a.time, "time", lambda: clock["t"])
+    monkeypatch.setattr(a.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s))
+    monkeypatch.setattr(a, "run", lambda *x, **k: type("R", (), {"returncode": 0, "stderr": "", "stdout": ""})())
+    monkeypatch.setattr(a, "pcvr_pids", lambda b: [])
+    monkeypatch.setattr(a, "stop_pcvr", lambda dep: None)
+    monkeypatch.setattr(a, "mark_launch_test", lambda anchor: None)
+    monkeypatch.setattr(a, "windows_processes", lambda: [] if dies_at and clock["t"] - 1000 > dies_at
+                        else [str(base).replace("/", "\\") + r"\game\Game.exe"])
+    dep = {"base": str(base), "appid": 5, "exe": "Game.exe", "kind": "pcvr"}
+    res = a.launch_test_pcvr(dep, str(tmp_path / "anchor"), str(base / "launch.log"), 45)
+    if dies_at:
+        assert res["state"] == "EXITED" and res["game_process"] and 12 < res["game_exited_at"] <= 21
+    else:
+        assert res["state"] == "RUNNING" and res["game_exited_at"] is None and res["elapsed"] >= 45
+
+
 def test_rename_keeps_the_shortcut_appid(monkeypatch, tmp_path):
     """Renaming an installed game (agent v77) changes deployment.json's title and the shortcut's name; the shortcut
     keeps its appid (Play, grid art and the game's container depend on it)."""

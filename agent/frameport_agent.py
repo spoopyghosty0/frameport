@@ -9295,6 +9295,34 @@ def cmd_launch_test(args):
             "kernel_keys_before": keys, "kernel_keys_after": key_usage()}
 
 
+# helpers that stay up after the game itself has gone (a Wine/Unity/Unreal crash handler or Wine's debugger)
+CRASH_HELPERS = re.compile(r"crash|winedbg|bssndrpt|werfault", re.I)
+
+
+def windows_processes():
+    """Command lines of the running Wine processes: Wine names them by their Windows path (X:\\...\\Game.exe); the
+    Proton command lines don't start so."""
+    p = run(["pgrep", "-ifa", r"^[a-z]:\\"])
+    return [line.partition(" ")[2] for line in p.stdout.splitlines() if line.strip()]
+
+
+def pcvr_game_alive(cmdlines, exe_name, base):
+    """Whether a PC VR game is running: its exe, or another program from its game folder (a launcher that handed over
+    to the real game) other than a crash handler. FramePort's helpers and Revive (<base>/helpers, <base>/revive) don't
+    count. cmdlines: windows_processes()."""
+    exe = exe_name.lower()
+    folder = os.path.join(base.rstrip("/"), "game").lower().replace("/", "\\") + "\\"
+    for cmd in cmdlines:
+        path = cmd.lower().replace("/", "\\")
+        path = path.split(".exe", 1)[0] + ".exe" if ".exe" in path else path  # without the arguments
+        name = path.rsplit("\\", 1)[-1]
+        if exe and name == exe:
+            return True
+        if folder in path[2:] and not CRASH_HELPERS.search(name):
+            return True
+    return False
+
+
 def launch_test_linux(dep, anchor, log, seconds):
     """Start a Linux app headless (the launcher borrows Steam's display) and see whether it stays up."""
     base, appid = dep["base"], dep["appid"]
@@ -9308,12 +9336,17 @@ def launch_test_linux(dep, anchor, log, seconds):
              os.path.join(anchor, "launch.sh")])
     if p.returncode:
         raise AgentError("could not start the launcher: " + p.stderr[-300:])
-    state, seen = "RUNNING", False
+    state, seen, gone, exited_at = "RUNNING", False, 0, None
     while time.time() - start < seconds:
         time.sleep(2)
-        seen = seen or bool(pcvr_pids(os.path.join(base, "app")))
+        alive = bool(pcvr_pids(os.path.join(base, "app")))
+        seen = seen or alive
         if run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode:
             state = "EXITED" if seen else "NEVER_STARTED"
+            break
+        gone = gone + 1 if seen and not alive else 0  # the app has gone, something else keeps the unit up (#697)
+        if gone >= 3:
+            state, exited_at = "EXITED", round(time.time() - start)
             break
     elapsed = round(time.time() - start)
     run(["systemctl", "--user", "stop", unit])
@@ -9327,7 +9360,7 @@ def launch_test_linux(dep, anchor, log, seconds):
             f.write("FramePort: libraries missing on the Frame: " + ", ".join(missing) + "\n")
         f.write(text)
     return {"state": state, "elapsed": elapsed, "log": combined, "log_size": os.path.getsize(combined),
-            "kind": "linux", "game_process": seen, "missing_libraries": missing}
+            "kind": "linux", "game_process": seen, "game_exited_at": exited_at, "missing_libraries": missing}
 
 
 def launch_test_pcvr(dep, anchor, log, seconds):
@@ -9344,15 +9377,23 @@ def launch_test_pcvr(dep, anchor, log, seconds):
     start = time.time()
     state = "RUNNING"
     game_seen = False
+    exited_at = None
+    gone = 0  # checks in a row without the game's process (after it was seen)
     exe_name = os.path.basename(dep.get("exe", ""))
     while time.time() - start < seconds:
         time.sleep(3)
-        # Wine names game processes by their Windows path (X:\...\Game.exe); the Proton command line doesn't start so
-        game_seen = game_seen or bool(exe_name and run(
-            ["pgrep", "-if", r"^[a-z]:\\.*" + re.escape(exe_name)]).returncode == 0)
+        alive = pcvr_game_alive(windows_processes(), exe_name, base)
+        game_seen = game_seen or alive
         active = run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
         if not active:
             state = "EXITED" if game_seen else "NEVER_STARTED"
+            break
+        # GitHub #697: after a crash Proton/wineserver (or a crash handler) keeps the launcher's unit up, so a game
+        # that died 12 s in still passed. Two checks in a row (~6 s) without it: a game that restarts itself or hands
+        # over to its real exe isn't counted as gone.
+        gone = gone + 1 if game_seen and not alive else 0
+        if gone >= 2:
+            state, exited_at = "EXITED", round(time.time() - start)
             break
     elapsed = round(time.time() - start)
     if state == "RUNNING" and not game_seen:
@@ -9372,7 +9413,7 @@ def launch_test_pcvr(dep, anchor, log, seconds):
     with open(combined, "w") as f:
         f.write("\n".join(parts))
     return {"state": state, "elapsed": elapsed, "log": combined, "log_size": os.path.getsize(combined),
-            "kind": "pcvr", "game_process": bool(game_seen)}
+            "kind": "pcvr", "game_process": bool(game_seen), "game_exited_at": exited_at}
 
 
 SESSION_LOG_MAX = 4 << 20  # bytes of a play session's log the PC triages
