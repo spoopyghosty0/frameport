@@ -332,7 +332,8 @@ def test_which_patches_work_on_the_bridge():
     assert {p for p in ok if base.get(p).category in ("overport", "frame")} == {
         "frame.a32_bridge", "frame.adapter", "frame.launcher", "frame.main_process",
         "frame.browser_handoff", "frame.stable_android_id",  # manifest edits / Java / strings: any ABI
-        "frame.avatar_stub"}  # a 32-bit stand-in for the guest library
+        "frame.avatar_stub",  # a 32-bit stand-in for the guest library
+        "frame.smashhit_remastered"}  # one game's guest libraries and the bridge's settings for it
     assert "adapter.scale" in ok and "device.text_input_window" in ok
     assert not {f"adapter.{k}" for k in XRSHIM_SETTINGS} & ok
     a = _analysis()

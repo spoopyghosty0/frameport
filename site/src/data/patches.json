@@ -759,6 +759,11 @@
   "title": "Stress Level Zero: let Unity start Vulkan itself",
   "group": "Steam Frame patches"
  },
+ "frame.smashhit_remastered": {
+  "anchor": "frame-smashhit_remastered",
+  "title": "Smash Hit VR Remastered: community patch on the Frame",
+  "group": "Steam Frame patches"
+ },
  "frame.stable_android_id": {
   "anchor": "frame-stable_android_id",
   "title": "Keep the same Android device id between starts",

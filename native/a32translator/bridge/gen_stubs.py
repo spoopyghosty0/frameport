@@ -32,6 +32,8 @@ OVERRIDES = {
     # dl_unwind_find_exidx.
     "__gnu_Unwind_Find_exidx": "__wrap_dl_unwind_find_exidx",
     "dlvsym": "grt_dlvsym", "eglGetProcAddress": "grt_eglGetProcAddress",
+    # per-game property answers (guest/compat.c: libfp_a32_props.so; nothing changes without that file)
+    "__system_property_get": "grt_system_property_get",
 }
 COMPAT = ["_tolower_tab_", "_toupper_tab_", "__isthreaded", "bsd_signal", "pthread_atfork",  # pthread_atfork: crtbegin_static.o
           "fdprintf", "vfdprintf",

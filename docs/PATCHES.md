@@ -2,7 +2,7 @@
 
 # Patches
 
-Every patch and game setting FramePort knows: 227 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
+Every patch and game setting FramePort knows: 228 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
 
 Each entry says what the patch does, whether it changes the APK or only the install, when FramePort suggests it, its options, the catalog games whose recipe names it and the launch-test signatures that suggest it. Patches that are on by default are on for every game, so the catalog rarely names them.
 
@@ -11,7 +11,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 ## Groups
 
 - [Patches from OVRPort](#group-overport) (25)
-- [Steam Frame patches](#group-frame) (78)
+- [Steam Frame patches](#group-frame) (79)
 - [Game settings](#group-adapter) (93)
 - [Files and settings on the Frame](#group-device) (15)
 - [PC VR (Proton and Revive)](#group-pcvr) (16)
@@ -45,7 +45,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Replace application label and icon](#patch_replace_icon_label) | `patch_replace_icon_label` | Patches from OVRPort | default |
 | [Pico/YVR/Quest metadata](#patch_vr_metadata) | `patch_vr_metadata` | Patches from OVRPort | default |
 | [VrApi → OpenXR adapter (OVRPort)](#patch_vrapi_openxr) | `patch_vrapi_openxr` | Patches from OVRPort |  |
-| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 11 |
+| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 12 |
 | [FrameBridge OpenXR adapter](#frame-adapter) | `frame.adapter` | Steam Frame patches | default |
 | [Content files from the game's data](#frame-asset_files) | `frame.asset_files` | Steam Frame patches | 4 |
 | [Asset-file service bypass](#frame-asset_files_stub) | `frame.asset_files_stub` | Steam Frame patches |  |
@@ -89,6 +89,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [QuestCraft: count the Frame's network as online](#frame-pojlib_connection) | `frame.pojlib_connection` | Steam Frame patches | 1 |
 | [SDL apps: start without a clipboard service](#frame-sdl_clipboard) | `frame.sdl_clipboard` | Steam Frame patches | 11 |
 | [Stress Level Zero: let Unity start Vulkan itself](#frame-slz_vulkan_hooks) | `frame.slz_vulkan_hooks` | Steam Frame patches | 1 |
+| [Smash Hit VR Remastered: community patch on the Frame](#frame-smashhit_remastered) | `frame.smashhit_remastered` | Steam Frame patches | 1 |
 | [Keep the same Android device id between starts](#frame-stable_android_id) | `frame.stable_android_id` | Steam Frame patches | 22 |
 | [Start straight in VR (skip the 2D launcher)](#frame-start_activity) | `frame.start_activity` | Steam Frame patches |  |
 | [Embedded OpenXR loader: use FrameBridge](#frame-static_openxr_loader) | `frame.static_openxr_loader` | Steam Frame patches | 1 |
@@ -553,7 +554,7 @@ Runs a 32-bit game (Gear VR, Oculus Go, early Quest) on the Frame, which only ru
 - `frame.a32_bridge` · experimental · also for 2D apps · revision 2
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** 32-bit-only game: the Frame can't run 32-bit ARM code, the bridge translates it.
-- **Catalog games (11):** AFFECTED: The Manor, First Contact, First Steps, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods and 3 more.
+- **Catalog games (12):** AFFECTED: The Manor, First Contact, First Steps, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods and 4 more.
 - **Suggested by launch-test signatures:**
   - `a32-default-swapchain` (fatal): The 32-bit game crashed on its first frame in the 32-bit bridge, which took VrApi's built-in black or loading-icon layer for a picture of the game (for example Smash Hit VR Remastered).
   - `a32-jit-overflow` (fatal): The 32-bit bridge's translator stopped the game on a long run of instructions it hands to its interpreter, for example OpenSSL's ARMv8 SHA-1 code in Pinball FX2 VR.
@@ -1138,6 +1139,20 @@ Stops a start-up crash in Stress Level Zero games (for example BONELAB).
 - **Source:** [patches/frame/slz_vulkan_hooks.py](../src/frameport/patches/frame/slz_vulkan_hooks.py)
 
 > Stress Level Zero's graphics plugin (libSLZQuestNative.so, for example BONELAB 1.2974) hooks Unity's Vulkan start-up and its texture samplers. On the Frame the hook calls an invalid function while Vulkan starts, and the game crashes or hangs before the first frame. The plugin's two hooks are switched off, so Unity starts Vulkan itself. Its pipeline cache isn't used: the first start spends about half a minute prewarming shaders.
+
+### <a id="frame-smashhit_remastered"></a>Smash Hit VR Remastered: community patch on the Frame
+
+Runs Smash Hit VR's community patch as intended on the Frame: its own controller and eye settings, the Quest 3 version with the Frame's field of view, and pause on the left menu button.
+
+- `frame.smashhit_remastered`
+- **Changes:** Changes the APK (a rebuild and reinstall apply it).
+- **Suggested (on):** Smash Hit VR's community patch: its VrApi wrapper and the Frame's field of view.
+- **Catalog games (1):** Smash Hit VR Remastered.
+- **Suggested by launch-test signatures:**
+  - `smashhit-remastered-wrapper` (warn): Smash Hit VR's community patch (SmashHitVR_Remastered.apk) runs without its own VrApi wrapper and with the wrong headset version, so the picture warps when you turn your head and the trigger may not throw.
+- **Source:** [patches/frame/smashhit_remastered.py](../src/frameport/patches/frame/smashhit_remastered.py)
+
+> For the community patch of Smash Hit VR (SmashHitVR_Remastered.apk): keeps the patch's own VrApi wrapper (eye separation, controllers, IPD), makes the game choose its Quest 3 version, gives the Frame's field of view to that version (v0.16) so the picture no longer warps when you turn your head, and makes the left controller's menu button pause the game.
 
 ### <a id="frame-stable_android_id"></a>Keep the same Android device id between starts
 

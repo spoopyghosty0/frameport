@@ -19,6 +19,8 @@ int gl_dispatch(a32_cpu *c, int index, argreader *R);
 /* native_activity.c */
 ANativeActivity *guest_activity(uint32_t g); /* the host activity behind a guest ANativeActivity * */
 void activity_create(ANativeActivity *a, void *saved, size_t saved_size, uint32_t oncreate);
+/* the app's native library folder (a32b_init), for per-game settings (lib/<abi>/libfp_a32_props.so) */
+extern const char *g_lib_dir;
 extern volatile int g_window_w, g_window_h; /* the activity's window size (0 before it exists) */
 
 /* input.c: synthetic input events for NativeActivity guests (Unreal: native_app_glue reads its AInputQueue) */

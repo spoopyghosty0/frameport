@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -288,6 +289,51 @@ static void test_exidx(const char *dir)
                                   "runtime's (0x%x)", r);
 }
 
+/* the per-game settings file, written before the runtime loads anything (it is read once) */
+static void write_game_settings(const char *dir)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/libfp_a32_props.so", dir);
+    FILE *f = fopen(path, "w");
+    if (f) {
+        fputs("ro.product.model=Quest 3\nfp.a32.soname_match=1\nfp.a32.back_short_press=0.25\n", f);
+        fclose(f);
+    }
+}
+
+static void remove_game_settings(const char *dir)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/libfp_a32_props.so", dir);
+    unlink(path);
+}
+
+/* Smash Hit VR Remastered's community patch (frame.smashhit_remastered): its own libvrapi.so wrapper, its engine found
+ * by SONAME, Build.MODEL from the game's settings */
+static void test_game_wrapper(const char *dir)
+{
+    char stub[512], wrapper[512];
+    snprintf(stub, sizeof stub, "%s/libbtest5.so", dir);
+    snprintf(wrapper, sizeof wrapper, "%s/libvrapi.a32.so", dir);
+    uint32_t h = a32b_load(stub);
+    uint32_t fn = h ? a32b_sym(h, "vrapi_wrapper_test") : 0;
+    int r = fn ? (int)a32b_call(fn, NULL, 0) : -1;
+    CHECK(r >= 0 && !(r & 3), "no game wrapper: libvrapi_real.so isn't answered (other games unchanged) (0x%x)", r);
+    unlink(wrapper);
+    CHECK(symlink("libbtest5.a32.so", wrapper) == 0, "a stand-in libvrapi.a32.so");
+    r = fn ? (int)a32b_call(fn, NULL, 0) : -1;
+    unlink(wrapper);
+    CHECK(r >= 0 && (r & 7) == 7, "a game's libvrapi.so wrapper gets the runtime's VrApi from libvrapi_real.so, not "
+                                  "itself (0x%x)", r);
+    CHECK(r >= 0 && (r & 8), "vrapi_GetCurrentInputState2 (Oculus' 1.1.x loader export) resolves (0x%x)", r);
+    fn = h ? a32b_sym(h, "property_test") : 0;
+    r = fn ? (int)a32b_call(fn, NULL, 0) : -1;
+    CHECK(r == 7, "libfp_a32_props.so answers ro.product.model; other properties and fp.a32.* stay bionic's (0x%x)", r);
+    fn = h ? a32b_sym(h, "soname_test") : 0;
+    r = fn ? (int)a32b_call(fn, NULL, 0) : -1;
+    CHECK(r == 1, "fp.a32.soname_match: dlopen by a loaded library's DT_SONAME returns that library (%d)", r);
+}
+
 static void test_media(const char *dir)
 {
     char stub[512];
@@ -322,12 +368,15 @@ int main(int argc, char **argv)
     if (taken == MAP_FAILED) perror("mmap 0x400000");
     extern int a32_vrapi_selftest(void);
     CHECK(a32_vrapi_selftest() == 0, "VrApi ABI, render poses, tracking consistency and floor transforms");
+    write_game_settings(argv[1]);
     test_jni(argv[1]);
     test_native_activity(argv[1]);
     test_cxx(argv[1], "libbtest3");
     test_cxx(argv[1], "libbtest3_android");
     test_cxx(argv[1], "libbtest3_standard");
     test_exidx(argv[1]);
+    test_game_wrapper(argv[1]);
+    remove_game_settings(argv[1]);
     test_media(argv[1]);
     CHECK(mprotect(taken, 4 << 20, PROT_NONE) == 0, "the host's low mapping is still there");
     if (failures) {

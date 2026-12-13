@@ -1,5 +1,6 @@
 /* Linked only into the qemu host harness. Exercise the real AAPCS readers and thunks with a fake 64-bit API. */
 #include <sys/mman.h>
+#include <unistd.h>
 static int test_tracking_calls, test_submit_calls;
 static int test_tracked = 1, test_identity, test_current_only;
 static posef64 test_set_pose;
@@ -182,6 +183,23 @@ int a32_vrapi_selftest(void)
     held = tracking_of(m, 42.25);
     VT(test_tracking_calls == calls && !memcmp(&held, &good, sizeof held));
     test_tracked = 1; test_identity = 0;
+    /* per-game bridge settings (fp.a32.* lines of libfp_a32_props.so): Smash Hit's back-button short press */
+    {
+        char dir[] = "/tmp/a32_settings_XXXXXX", path[64];
+        if (mkdtemp(dir)) {
+            snprintf(path, sizeof path, "%s/libfp_a32_props.so", dir);
+            FILE *f = fopen(path, "w");
+            if (f) { fputs("ro.product.model=Quest 3\nfp.a32.back_short_press=0.25\n", f); fclose(f); }
+            const char *saved_dir = g_lib_dir;
+            g_lib_dir = dir;
+            const char *v = game_setting("back_short_press");
+            VT(v && !strcmp(v, "0.25"));
+            VT(!game_setting("model") && !game_setting("back_short")); /* only fp.a32.<key>=, whole keys */
+            g_lib_dir = saved_dir;
+            unlink(path);
+            rmdir(dir);
+        }
+    }
     tracking_reset(); B = saved; bridge_ok = saved_ok;
     munmap(buf,8192);
     fprintf(stderr, "vrapi ABI/cache/transform tests: %s\n", failed ? "FAILED" : "OK");

@@ -143,6 +143,9 @@ SUMMARIES = {
     "frame.avatar_stub": "Lets games start that would stop at Meta's avatars (for example BlazeRush). No Meta "
                          "avatars.",
     "frame.vrapi_bridge": "Lets games built on Meta's oldest VR interface run on the Frame.",
+    "frame.smashhit_remastered": "Runs Smash Hit VR's community patch as intended on the Frame: its own controller and "
+                                 "eye settings, the Quest 3 version with the Frame's field of view, and pause on the "
+                                 "left menu button.",
     "frame.blazerush": "Makes BlazeRush's menus and controllers work without Meta's avatars, and lets its shader "
                        "fixes take effect.",
     "frame.justdance_local_save": "Makes Just Dance VR keep your progress between sessions (it only kept it online, "

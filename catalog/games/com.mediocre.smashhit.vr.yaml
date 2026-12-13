@@ -1,0 +1,20 @@
+package: com.mediocre.smashhit.vr
+title: Smash Hit VR Remastered
+status: works
+notes: 'The community patch (SmashHitVR_Remastered.apk, v0.16) on the 32-bit bridge (experimental). Trigger or A throws;
+  the left controller''s menu button pauses (B doesn''t: the game reads the right controller as its remote).'
+details: 'Gear VR game repatched for Quest (32-bit only, VrApi 1.1.12 + the patch''s libvrapi.so wrapper and per-headset
+  engines). frame.smashhit_remastered keeps the wrapper, makes the game pick its Quest 3 engine and gives that engine the
+  Frame''s field of view (it rendered about 94 x 98 degrees while the Frame shows about 110 x 109: the picture warped when
+  turning the head). The patch''s radial lens correction never loads in v0.16 on any headset (its hook calls the wrong
+  PLT entries). Confirmed in the headset by the owner with the same edits made by hand (2026-12-05).'
+tested_version: 1.1.2
+engine: Other
+xr: VrApi
+headset: quest
+frame:
+- frame.a32_bridge
+- frame.smashhit_remastered
+verified:
+  date: '2026-12-05'
+source_hint: Smash Hit VR Remastered community patch v0.16 (github.com/mawikoeur/SmashHit_VR_Quest3_Pro)
