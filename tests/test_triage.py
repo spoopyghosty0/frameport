@@ -786,3 +786,16 @@ def test_obb_content_listed_is_not_missing():
     empty = LOG_OK + ("11-13 10:47:16.182  1147  1348 I Unity   : [Content] Dir: "
                       "/sdcard/Android/obb/com.example.game/; files: \n")
     assert "obb-content-missing" not in {f.id for f in triage(empty, "RUNNING", "com.example.game").findings}
+
+
+def test_engine_library_not_installed():
+    # GitHub #511: Unity 6 GameActivity can't find its own libgame.so (in the APK, compressed, not extracted)
+    log = ('E AndroidRuntime: java.lang.UnsatisfiedLinkError: dlopen failed: library "libgame.so" not found\n'
+           "E AndroidRuntime: \tat com.unity3d.player.UnityPlayerGameActivity.<clinit>"
+           "(UnityPlayerGameActivity.java:41)\n")
+    ids = [f.id for f in triage(log, "EXITED", "com.example.game").findings]
+    assert "engine-library-not-installed" in ids
+    # a missing helper library is someone else's signature (e.g. TBXR's vendor loader), not this one
+    other = ('E AndroidRuntime: java.lang.UnsatisfiedLinkError: dlopen failed: '
+             'library "libopenxr_loader_valve.so" not found\n')
+    assert "engine-library-not-installed" not in [f.id for f in triage(other, "EXITED").findings]

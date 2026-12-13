@@ -140,6 +140,19 @@ signatures:
       (older Meta Platform SDK) may work.
     suggest: []
     updated: '2026-11-09'
+  - id: engine-library-not-installed
+    # the game's own engine library (Unity 6 GameActivity's libgame.so, Unity's libmain/libunity/libil2cpp, Unreal's
+    # libUE4/libUnreal) is in the APK but Android's linker finds it neither in the app's native library folder nor
+    # in the APK (compressed libraries are only found once extracted) (#511)
+    pattern: 'UnsatisfiedLinkError: dlopen failed: library "lib(?:game|main|unity|il2cpp|UE4|Unreal)\.so" not found'
+    severity: fatal
+    diagnosis: Android couldn't find the game's own engine library, although it is in the APK. The installed copy
+      of the app in the Lepton container is incomplete (native libraries not extracted, for example after an earlier
+      start that ended early or an interrupted install), so the game stops before anything starts. Reinstall the
+      game from FramePort; if the same line comes back, send a problem report with diagnostics.
+    suggest: []
+    report: true
+    updated: '2026-12-13'
   - id: lua-lightuserdata-pointer
     pattern: 'bad light userdata pointer'
     severity: fatal
