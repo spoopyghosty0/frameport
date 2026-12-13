@@ -203,6 +203,23 @@ def test_linux_platform_badge_filter_and_tags():
     assert steam_tags(g)[:2] == ["Linux app on Frame", "Linux"]
 
 
+def test_a_filter_whose_choice_disappeared_goes_back_to_all():
+    """GitHub #648: "PC VR" stayed selected after the last PC VR game was removed and its control was hidden."""
+    from frameport.ui.views.library import filter_games, platform_filter_options, reset_hidden_filters
+
+    q = {"package": "com.q", "title": "Q", "recipe": {}}
+    f = {"platform": "pcvr", "where": "pc", "status": "all"}
+    assert filter_games([q], f) == []
+    where = [("all", "All"), ("frame", "On Frame"), ("none", "Not installed")]  # no Rift game: no "On this PC"
+    assert reset_hidden_filters(f, {"where": where, "platform": platform_filter_options([q])})
+    assert f == {"platform": "all", "where": "all", "status": "all"}
+    assert [g["package"] for g in filter_games([q], f)] == ["com.q"]
+    r = {"package": "rift.r", "kind": "rift", "title": "R", "recipe": {}}
+    keep = {"platform": "pcvr", "where": "frame"}
+    assert not reset_hidden_filters(keep, {"where": where, "platform": platform_filter_options([q, r])})
+    assert keep == {"platform": "pcvr", "where": "frame"}
+
+
 def test_linux_missing_libraries_from_the_frame_or_the_last_install():
     g = _linux_app()
     assert C.missing_libraries(g, None) == []

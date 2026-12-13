@@ -110,6 +110,19 @@ def platform_filter_options(games: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
+def reset_hidden_filters(f: dict, shown: dict[str, list[tuple[str, str]]]) -> bool:
+    """Put a filter back to "all" when its current choice isn't offered any more (GitHub #648: with "PC VR" picked,
+    removing the last PC VR game hid the platform filter but kept it active, so no game showed and nothing could
+    reset it). `shown` = filter key -> the options its control shows ([] = the control is hidden). True if any
+    filter changed."""
+    changed = False
+    for key, options in shown.items():
+        if f.get(key, "all") != "all" and f.get(key) not in {v for v, _ in options}:
+            f[key] = "all"
+            changed = True
+    return changed
+
+
 def filter_games(games: list[dict], f: dict, frame_info: dict | None = None,
                  pc_installs: set[str] | frozenset = frozenset()) -> list[dict]:
     q = (f.get("q") or "").strip().lower()
@@ -726,6 +739,8 @@ class LibraryView:
         where = [("all", tr("All")), ("frame", tr("On Frame")), ("none", tr("Not installed"))]
         if has_rift:
             where.insert(2, ("pc", tr("On this PC")))
+        if reset_hidden_filters(self.f, {"where": where, "platform": platforms}):
+            save_filters(self.f)
         # the filters wrap onto a second line in a narrow window; count and sort stay on the right
         left = ft.Row([
             self._seg("where", where),
