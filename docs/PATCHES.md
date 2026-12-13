@@ -2,7 +2,7 @@
 
 # Patches
 
-Every patch and game setting FramePort knows: 222 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
+Every patch and game setting FramePort knows: 227 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
 
 Each entry says what the patch does, whether it changes the APK or only the install, when FramePort suggests it, its options, the catalog games whose recipe names it and the launch-test signatures that suggest it. Patches that are on by default are on for every game, so the catalog rarely names them.
 
@@ -12,9 +12,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 
 - [Patches from OVRPort](#group-overport) (25)
 - [Steam Frame patches](#group-frame) (78)
-- [Game settings](#group-adapter) (92)
-- [Files and settings on the Frame](#group-device) (14)
-- [PC VR (Proton and Revive)](#group-pcvr) (13)
+- [Game settings](#group-adapter) (93)
+- [Files and settings on the Frame](#group-device) (15)
+- [PC VR (Proton and Revive)](#group-pcvr) (16)
 
 ## Index
 
@@ -45,11 +45,11 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Replace application label and icon](#patch_replace_icon_label) | `patch_replace_icon_label` | Patches from OVRPort | default |
 | [Pico/YVR/Quest metadata](#patch_vr_metadata) | `patch_vr_metadata` | Patches from OVRPort | default |
 | [VrApi → OpenXR adapter (OVRPort)](#patch_vrapi_openxr) | `patch_vrapi_openxr` | Patches from OVRPort |  |
-| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 10 |
+| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 11 |
 | [FrameBridge OpenXR adapter](#frame-adapter) | `frame.adapter` | Steam Frame patches | default |
 | [Content files from the game's data](#frame-asset_files) | `frame.asset_files` | Steam Frame patches | 4 |
 | [Asset-file service bypass](#frame-asset_files_stub) | `frame.asset_files_stub` | Steam Frame patches |  |
-| [Skip Meta avatars](#frame-avatar_stub) | `frame.avatar_stub` | Steam Frame patches | 2 |
+| [Skip Meta avatars](#frame-avatar_stub) | `frame.avatar_stub` | Steam Frame patches | 3 |
 | [bHaptics: skip the Bluetooth permission request](#frame-bhaptics_permission) | `frame.bhaptics_permission` | Steam Frame patches | 19 |
 | [BlazeRush: controllers without Meta avatars, own shader cache](#frame-blazerush) | `frame.blazerush` | Steam Frame patches | 1 |
 | [Browser for sign-ins: open pages in Steam's browser](#frame-browser_handoff) | `frame.browser_handoff` | Steam Frame patches | 1 |
@@ -154,6 +154,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Ignore focus dips up to](#adapter-focus_hold_ms) | `adapter.focus_hold_ms` | Game settings | 2 |
 | [Hide Quest foveation](#adapter-foveation_fix) | `adapter.foveation_fix` | Game settings |  |
 | [Clear the game's GL errors (GLES)](#adapter-gl_error_clear) | `adapter.gl_error_clear` | Game settings | 5 |
+| [Gamma colour space (OpenGL ES)](#adapter-gl_gamma_space) | `adapter.gl_gamma_space` | Game settings |  |
 | [Hide fast anti-aliasing (OpenGL ES)](#adapter-gl_hide_msrtt) | `adapter.gl_hide_msrtt` | Game settings | 1 |
 | [Draw each eye separately (OpenGL ES)](#adapter-gl_hide_multiview) | `adapter.gl_hide_multiview` | Game settings | 1 |
 | [GL shim: high-precision vertex shaders](#adapter-gl_highp_markers) | `adapter.gl_highp_markers` | Game settings | 1 |
@@ -218,19 +219,21 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Keep the game's saved resolution in step](#device-config_sync) | `device.config_sync` | Files and settings on the Frame | 1 |
 | [Show as VR or as a flat window](#device-display_mode) | `device.display_mode` | Files and settings on the Frame |  |
 | [Share a folder of the Frame](#device-extra_folder) | `device.extra_folder` | Files and settings on the Frame |  |
-| [Settings files for the game](#device-files) | `device.files` | Files and settings on the Frame | 3 |
+| [Settings files for the game](#device-files) | `device.files` | Files and settings on the Frame | 4 |
 | [Foveated rendering (Valve)](#device-foveation) | `device.foveation` | Files and settings on the Frame | 6 |
 | [Headset model](#device-headset_model) | `device.headset_model` | Files and settings on the Frame | default |
 | [Hide Android's navigation bar](#device-hide_navbar) | `device.hide_navbar` | Files and settings on the Frame |  |
 | [Hybrid app: allow the switch into VR](#device-hybrid_app) | `device.hybrid_app` | Files and settings on the Frame |  |
 | [Game language](#device-language) | `device.language` | Files and settings on the Frame |  |
 | [Extra Lepton settings](#device-lepton_env) | `device.lepton_env` | Files and settings on the Frame | 3 |
+| [Localhost for the app's own server](#device-loopback_bridge) | `device.loopback_bridge` | Files and settings on the Frame | 1 |
 | [Offline (no network)](#device-offline) | `device.offline` | Files and settings on the Frame | 2 |
 | [Share a folder with another game](#device-shared_folder) | `device.shared_folder` | Files and settings on the Frame |  |
 | [Controllers as a gamepad (Steam Input)](#device-steam_gamepad) | `device.steam_gamepad` | Files and settings on the Frame | 3 |
 | [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 188 |
 | [Launch options (SteamVR or OpenXR)](#pcvr-launch_args) | `pcvr.launch_args` | PC VR (Proton and Revive) | 2 |
 | [Provide the Oculus runtime from Revive (Frame)](#pcvr-libovr_redirect) | `pcvr.libovr_redirect` | PC VR (Proton and Revive) |  |
+| [Unity Mono with mods (IPA, Harmony, MonoMod)](#pcvr-mono_modded) | `pcvr.mono_modded` | PC VR (Proton and Revive) |  |
 | [No Unreal crash reporter](#pcvr-no_crash_reporter) | `pcvr.no_crash_reporter` | PC VR (Proton and Revive) |  |
 | [Patch Oculus detection for Unreal (Frame)](#pcvr-oculus_unreal) | `pcvr.oculus_unreal` | PC VR (Proton and Revive) |  |
 | [Extra Proton settings (Frame)](#pcvr-proton_env) | `pcvr.proton_env` | PC VR (Proton and Revive) |  |
@@ -239,9 +242,11 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Use the repack's launcher (bundled Revive)](#pcvr-repack_launcher) | `pcvr.repack_launcher` | PC VR (Proton and Revive) |  |
 | [Revive (Oculus LibOVR → OpenXR)](#pcvr-revive) | `pcvr.revive` | PC VR (Proton and Revive) |  |
 | [Revive: SteamVR (OpenVR) backend on PC](#pcvr-revive_openvr) | `pcvr.revive_openvr` | PC VR (Proton and Revive) |  |
-| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 5 |
+| [Report SteamVR as the OpenXR runtime (Frame)](#pcvr-steamvr_runtime) | `pcvr.steamvr_runtime` | PC VR (Proton and Revive) | 1 |
+| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 6 |
 | [SteamVR overlay app (Frame)](#pcvr-vr_overlay) | `pcvr.vr_overlay` | PC VR (Proton and Revive) |  |
-| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 6 |
+| [Full-precision x87 (FEX, old Unity games)](#pcvr-x87_precision) | `pcvr.x87_precision` | PC VR (Proton and Revive) |  |
+| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 7 |
 
 ## <a id="group-overport"></a>Patches from OVRPort
 
@@ -548,7 +553,7 @@ Runs a 32-bit game (Gear VR, Oculus Go, early Quest) on the Frame, which only ru
 - `frame.a32_bridge` · experimental · also for 2D apps · revision 2
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** 32-bit-only game: the Frame can't run 32-bit ARM code, the bridge translates it.
-- **Catalog games (10):** AFFECTED: The Manor, First Contact, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods, Shadow Point and 2 more.
+- **Catalog games (11):** AFFECTED: The Manor, First Contact, First Steps, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods and 3 more.
 - **Suggested by launch-test signatures:**
   - `a32-default-swapchain` (fatal): The 32-bit game crashed on its first frame in the 32-bit bridge, which took VrApi's built-in black or loading-icon layer for a picture of the game (for example Smash Hit VR Remastered).
   - `a32-jit-overflow` (fatal): The 32-bit bridge's translator stopped the game on a long run of instructions it hands to its interpreter, for example OpenSSL's ARMv8 SHA-1 code in Pinball FX2 VR.
@@ -609,7 +614,7 @@ Lets games start that would stop at Meta's avatars (for example BlazeRush). No M
 - `frame.avatar_stub`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
-- **Catalog games (2):** BlazeRush, First Steps with Hand Tracking.
+- **Catalog games (3):** BlazeRush, First Steps, First Steps with Hand Tracking.
 - **Suggested by launch-test signatures:**
   - `avatar-driver-missing` (fatal): Meta's avatar library stopped the game because it needs Meta's Horizon app.
 - **Source:** [patches/frame/avatar_stub.py](../src/frameport/patches/frame/avatar_stub.py)
@@ -2057,6 +2062,22 @@ For OpenGL ES games whose memory use keeps growing (e.g. Vader Immortal).
 
 > Clears OpenGL errors the game left pending before FrameBridge calls the Frame's runtime. The runtime's GL code fails on any pending error; after one such failure at the start it allocated GPU memory every frame without freeing it (e.g. Vader Immortal, ~20 MB a second; QuestZDoom slowed to a crawl after a few minutes).
 
+### <a id="adapter-gl_gamma_space"></a>Gamma colour space (OpenGL ES)
+
+For games whose picture is washed out, grey instead of black (for example PLAY'A VR): their colours were converted to sRGB a second time.
+
+- `adapter.gl_gamma_space`
+- **Changes:** Game setting: stored in the build and on the Frame (settings.conf); can be changed without a rebuild.
+- **Offered (off), value `1`:** Unity game set to Gamma colour space on OpenGL ES: if the picture is washed out, grey instead of black, turn this on together with the GL shim for Unity (for example PLAY'A VR, Bigscreen Beta).
+- **Options:**
+  - Value: int, default `0`.
+  - Game settings → Troubleshooting → "Gamma colour space (OpenGL ES)" (advanced).
+- **Suggested by launch-test signatures:**
+  - `gles-gamma-space` (info): The game asked for linear (GL_RGBA8) eye images, which the Frame refuses, and draws into sRGB ones instead.
+- **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
+
+> GL shim (frame.gl_shim): keep sRGB write conversion (GL_FRAMEBUFFER_SRGB_EXT) off in every context the game draws through. The Frame takes only sRGB eye images, so swapchain_fix hands a game GL_SRGB8_ALPHA8 where it asked for GL_RGBA8; a game that renders in gamma colour space (Unity's Gamma setting, for example PLAY'A VR) writes already gamma-encoded colours, which the sRGB image encodes a second time: the picture is washed out, grey instead of black. Unity loads its GL functions with dlsym, so the shim acts on eglMakeCurrent, which Unity imports through it.
+
 ### <a id="adapter-gl_hide_msrtt"></a>Hide fast anti-aliasing (OpenGL ES)
 
 For Unity games that crash when they turn on anti-aliasing (for example The Room VR).
@@ -3031,11 +3052,11 @@ Puts settings files next to the game on the Frame, for example to turn off an un
 - `device.files` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested (on):** CryEngine: variable-rate shading isn't supported on the Frame, so user.cfg turns it off (… = 0; The Climb / The Climb 2).
-- **Options:** `files`: text, default none — path relative to files/ -&gt; content
-- **Catalog games (3):** SUPERHOT VR, The Climb, The Climb 2.
+- **Options:** `files`: text, default none — path relative to files/ (or internal:&lt;path in /data/data/&lt;package&gt;&gt;) -&gt; content
+- **Catalog games (4):** GT4 Revisited, SUPERHOT VR, The Climb, The Climb 2.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs).
+> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs). A path starting with internal: goes into the game's internal data (/data/data/&lt;package&gt;, for example internal:files/config.ini); such a file is only written while it is missing or still FramePort's own copy, so the game's and your changes stay.
 
 ### <a id="device-foveation"></a>Foveated rendering (Valve)
 
@@ -3116,6 +3137,20 @@ Extra settings for the Android container (for testing).
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Environment variables exported by the launcher (for example VK_INSTANCE_LAYERS="" to test without Valve's layers).
+
+### <a id="device-loopback_bridge"></a>Localhost for the app's own server
+
+Lets the app's player reach the app's own server, for example Plex's downloads that otherwise fail with "can't reach server".
+
+- `device.loopback_bridge` · experimental · also for 2D apps
+- **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** Plex.
+- **Suggested by launch-test signatures:**
+  - `app-server-off-localhost` (info): The app's player can't reach a server the app started itself, for example Plex's downloads ("can't reach server" although the file is there).
+- **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
+
+> Some apps start a small server for their own player and put it on the device's network address, while the player connects to localhost, so playback fails with "can't reach server" although the file is there (e.g. Plex's downloads). In Lepton's container that address is the Frame's, so localhost finds nothing. While the game runs, FramePort watches its container and, for each such server, starts Android's nc inside the container to forward 127.0.0.1:&lt;port&gt; to it. The APK isn't changed; applied with Update on Frame. Log: &lt;game folder&gt;/loopback.log.
 
 ### <a id="device-offline"></a>Offline (no network)
 
@@ -3204,6 +3239,19 @@ Points Oculus games at Revive on the Frame.
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > On the Frame, place Revive's runtime (FramePort's Revive, or the repack's bundled LibRevive) where the game's Oculus SDK looks for LibOVRRT so it can load a VR runtime (pure runtime substitution — what Revive's LoadLibrary hook does on Windows; that hook doesn't work under Proton on the Frame). It does NOT bypass the Oculus runtime signature check: a game that verifies the runtime's signature will still refuse it. Ignored on this PC (Revive's hook handles it there).
+
+### <a id="pcvr-mono_modded"></a>Unity Mono with mods (IPA, Harmony, MonoMod)
+
+For old Unity games with mods: keeps the Frame's x86 emulator from breaking the mods' patched code.
+
+- `pcvr.mono_modded` · experimental
+- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Suggested by launch-test signatures:**
+  - `fex-x87-crash` (info): The game jumped into FEX's no-execute region, so it crashes (C0000005).
+- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
+
+> For old Unity 5.x Mono games with runtime-patching mods (IPA, Harmony, MonoMod, BepInEx on Mono): turns off FEX's MonoHacks, which break methods patched at runtime (FEX #6127), and sets MONO_DEBUG=explicit-null-checks, so Mono tests for null itself instead of relying on access faults, which FEX doesn't resume correctly (an endless stream of access violations on one heap page). Usually together with pcvr.x87_precision. Applied with Update on Frame.
 
 ### <a id="pcvr-no_crash_reporter"></a>No Unreal crash reporter
 
@@ -3317,6 +3365,18 @@ On this PC, runs Revive through SteamVR (works with more headsets).
 
 > On this PC, launch the game through Revive's OpenVR backend, which talks straight to SteamVR — the original, most reliable Revive path. On by default for PC installs. Turn it off to use Revive's newer OpenXR backend instead. Ignored on the Frame (which always uses OpenXR).
 
+### <a id="pcvr-steamvr_runtime"></a>Report SteamVR as the OpenXR runtime (Frame)
+
+Lets games that insist on SteamVR as the OpenXR runtime start on the Frame.
+
+- `pcvr.steamvr_runtime`
+- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** VR-Kanojo (PC VR).
+- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
+
+> For games that only start when Windows' OpenXR runtime is SteamVR (VR-Kanojo stops before its main menu otherwise): before each start on the Frame, FramePort puts a SteamVR OpenXR manifest (steamxr_win64.json, loading Proton's wineopenxr) in Steam's SteamVR folder and makes it the game's OpenXR runtime in its Proton prefix (ActiveRuntime). The first start creates the prefix first. Only for games whose recipe needs it. Ignored on this PC.
+
 ### <a id="pcvr-steamvr_tuning"></a>Automatic SteamVR performance settings (this PC)
 
 Picks a refresh rate and motion smoothing that suit the game on this PC.
@@ -3327,7 +3387,7 @@ Picks a refresh rate and motion smoothing that suit the game on this PC.
 - **Options:**
   - `refresh`: float, default `0.0`, 0–144 — refresh rate in Hz (0 = automatic)
   - `smoothing`: str, default `auto` — motion smoothing: auto, on, off, always or global
-- **Catalog games (5):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > Before each Play on this PC, FramePort reads SteamVR's record of the game's last session (frames dropped; frame times from fpsVR if installed). If it dropped frames, it lowers the game's refresh rate to one whose frame budget fits (for example 96 → 90 Hz) and turns motion smoothing on, through SteamVR's per-application settings; each later session can step down again. Set a refresh rate or smoothing mode here to choose yourself. Ignored on the Frame.
@@ -3344,6 +3404,19 @@ Lets SteamVR on the Frame show this overlay app over your games (and start it wi
 
 > For overlay apps (fpsVR, wrist watches and other SteamVR add-ons that draw over games instead of being a game): FramePort registers the app with the Frame's SteamVR, which draws its overlays over whatever you play there, Quest and PC VR games alike. With 'start with SteamVR' on, SteamVR starts it by itself (also after a restart); otherwise start it from the library. It isn't launch-tested (it shows nothing without a game). Ignored on this PC.
 
+### <a id="pcvr-x87_precision"></a>Full-precision x87 (FEX, old Unity games)
+
+Keeps old Unity games from crashing a few seconds after start under the Frame's x86 emulator (slower floating-point math).
+
+- `pcvr.x87_precision` · experimental
+- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Suggested by launch-test signatures:**
+  - `fex-x87-crash` (info): The game jumped into FEX's no-execute region, so it crashes (C0000005).
+- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
+
+> Runs the game's 32-bit x87 floating-point code at full precision in FEX (X87ReducedPrecision=0 in the game's Proton FEX config). FEX's fast reduced-precision x87 mode breaks the Mono runtime of old Unity 5.x games: about 12 s after start the game jumps into FEX's no-execute region and dies (C0000005, 'NoExec instruction in entry block' in launch.log). Slower floating-point code; applied with Update on Frame.
+
 ### <a id="pcvr-xr_timefix"></a>Frame OpenXR compatibility layer
 
 Lets games written for newer OpenXR versions run on the Frame.
@@ -3351,7 +3424,7 @@ Lets games written for newer OpenXR versions run on the Frame.
 - `pcvr.xr_timefix`
 - **Changes:** Applied when the PC VR game is installed or started; no rebuild.
 - **Suggested (on):** The Frame's OpenXR runtime rejects Proton's OpenXR 1.1 request without it.
-- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (7):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
 - **Suggested by launch-test signatures:**
   - `openxr-api-version` (fatal): The game got no VR, so it runs as a flat window or Revive fails.
   - `openxr-missing-ext` (fatal): The VR runtime lacks a feature Revive needs (XR_KHR_D3D11_enable or win32 time conversion).
