@@ -264,11 +264,15 @@ GVR_DEX_MARKERS = (b"Lcom/google/vr/ndk/base/GvrLayout;", b"Lcom/google/vr/sdk/b
 
 
 def google_vr(libs: set[str], cats: set[str], manifest_strings: list[str], gvr_java: bool = False,
-              boot: str = "") -> str:
+              boot: str = "", kind: str = "") -> str:
     """A Google VR app: "daydream" (Daydream: needs Google's VR services, VrCore), "cardboard" (Cardboard: draws
     both eyes side by side with lens distortion onto a phone screen) or "" (neither). Neither has a path to the
     Frame's headset: a Lepton app only reaches it through OpenXR (VrApi / OVRPlugin games are translated to it).
-    `boot` = Unity's boot.config (vr-device-list=, where Unity builds list their VR devices)."""
+    `boot` = Unity's boot.config (vr-device-list=, where Unity builds list their VR devices). `kind` = vr_kind():
+    an OpenXR app is never a Google VR build, even when its manifest still carries Daydream markers (e.g. YouTube's
+    Pico build, GitHub #728: it renders on the Frame)."""
+    if kind == "openxr":
+        return ""
     devices = next((ln.split("=", 1)[1].lower() for ln in boot.splitlines() if ln.startswith("vr-device-list=")), "")
     if (DAYDREAM_CATEGORY in cats or any(s.startswith("com.google.vr.vrcore") for s in manifest_strings)
             or "daydream" in devices):
@@ -441,6 +445,9 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
     features = _features(manifest)
     used_perms, _ = axml.used_and_declared_permissions(manifest)
     meta = axml.meta_data(manifest)
+    kind_of_vr = vr_kind(libset, manifest_strings)
+    if static_loaders and kind_of_vr == "none":
+        kind_of_vr = "openxr"
     return Analysis(
         package=package,
         version=version,
@@ -488,11 +495,10 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
             "unreal_version": unreal_version,
             "oculus_os_refs": sorted(oculus_os_refs),
             "xr_layer_exts": sorted(layer_exts),  # composition-layer extensions the game's own libraries request
-            "vr_kind": ("openxr" if static_loaders
-                        and vr_kind(libset, manifest_strings) == "none" else vr_kind(libset, manifest_strings)),
+            "vr_kind": kind_of_vr,
             "headset": headset(meta, abis, vr_kind(libset, manifest_strings), requires_6dof(manifest)),
             # a Google Daydream / Cardboard build (GVR / Cardboard SDK): no path to the Frame's headset (GitHub #335)
-            "google_vr": google_vr(libset, cats, manifest_strings, gvr_java, boot),
+            "google_vr": google_vr(libset, cats, manifest_strings, gvr_java, boot, kind_of_vr),
             # the base of a split APK set (Play "app bundle" installs): the code/libraries live in split APKs
             # (the attributes, not their strings: a base merged from its bundle keeps the strings in its pool)
             "split_apk": _split_base(manifest),

@@ -116,3 +116,15 @@ def test_triage_gvr_not_supported():
     # GVR's own start-up line alone isn't a failure (a Daydream build with Oculus support logs it too)
     assert not triage("10-16 05:27:34.555  1355  1355 I GVR     : [vr/gvr/capi/src/gvr.cc:103] Initialized GVR "
                       "version 1.101.0\n", "RUNNING").findings
+
+
+def test_an_openxr_app_with_daydream_markers_is_not_google_vr():
+    """GitHub #728: YouTube's Pico build keeps Daydream categories in its manifest but renders through OpenXR."""
+    assert detect.google_vr({"libopenxr_loader.so"}, {detect.DAYDREAM_CATEGORY}, [], kind="openxr") == ""
+    assert detect.google_vr({"libopenxr_loader.so"}, {detect.DAYDREAM_CATEGORY}, []) == "daydream"
+
+
+def test_openxr_apk_with_daydream_category(tmp_path):
+    m = _manifest(categories=[detect.DAYDREAM_CATEGORY, detect.DAYDREAM_CATEGORY])
+    a = detect.analyze(_apk(tmp_path, m, ("libmain.so", "libopenxr_loader.so"), abi="arm64-v8a"))
+    assert a.vr_kind == "openxr" and a.extra["google_vr"] == "" and engine.google_vr_note(a) is None
