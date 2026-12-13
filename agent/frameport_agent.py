@@ -2218,6 +2218,34 @@ def list_drives(table=None):
     return drives
 
 
+LSBLK_COLUMNS = "NAME,SIZE,TYPE,TRAN,RM,RO,FSTYPE,LABEL,MOUNTPOINT"  # no UUID / SERIAL / MODEL
+
+
+def storage_report(kernel_text=None):
+    """For diagnostics (GitHub #361: an SD card FramePort didn't list): what the drives feature sees, the block devices
+    (lsblk, no serials or UUIDs), every mount under /run/media, and this boot's kernel lines about the SD slot (mmc)."""
+    out = {}
+    try:
+        out["drives"] = cmd_drives({})["drives"]
+    except Exception as exc:  # noqa: BLE001 (diagnostics must not fail on it)
+        out["drives"] = {"error": str(exc)}
+    try:
+        r = run(["lsblk", "-J", "-o", LSBLK_COLUMNS], timeout=20)
+        out["block_devices"] = json.loads(r.stdout).get("blockdevices") if r.returncode == 0 else \
+            {"error": r.stderr.strip()[-500:]}
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        out["block_devices"] = {"error": str(exc)}
+    out["media_mounts"] = [{"device": m[0], "path": m[1], "fstype": m[2], "options": ",".join(m[3])}
+                           for m in mounts() if _inside(m[1], MEDIA_ROOT)]
+    if kernel_text is None:
+        try:
+            kernel_text = run(["journalctl", "-k", "-b", "0", "-n", "5000", "-q", "--no-pager"], timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            kernel_text = ""
+    out["sd_kernel"] = [ln for ln in kernel_text.splitlines() if re.search(r"\bmmc\d|\bmmcblk|sdhci", ln)][-60:]
+    return out
+
+
 def cmd_drives(args):
     """Where games can be installed: internal storage and other drives (microSD), with free space and whether they can
     hold games (`usable`, else `reason`); `games` = how many installed games each holds."""
@@ -10295,6 +10323,10 @@ def cmd_collect_diag(args):
         host["usb"] = usb_report()
     except Exception as exc:  # noqa: BLE001 (diagnostics must not fail on it)
         host["usb"] = {"error": str(exc)}
+    try:  # drives, block devices, SD card kernel lines (GitHub #361)
+        host["storage"] = storage_report()
+    except Exception as exc:  # noqa: BLE001 (diagnostics must not fail on it)
+        host["storage"] = {"error": str(exc)}
     out = {"agent_version": AGENT_VERSION, "host": host, "files": files}
     pkg = args.get("package")
     if not pkg:

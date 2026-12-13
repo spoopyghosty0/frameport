@@ -123,6 +123,62 @@ def test_bundle_contents_and_no_leaks(tmp_path):
     assert "missing-ovr-symbol" in {f["id"] for f in t["findings"]} and "frame.ovrstubs" in t["suggestions"]
 
 
+def test_agent_storage_report(monkeypatch, tmp_path):
+    """GitHub #361: the zip shows which drives FramePort sees, the block devices and the SD slot's kernel lines."""
+    from test_agent import load_agent
+
+    a = load_agent(monkeypatch, tmp_path)
+    lsblk = {"blockdevices": [{"name": "mmcblk0", "size": "238.8G", "type": "disk", "tran": None, "rm": True,
+                               "ro": False, "fstype": None, "label": None, "mountpoint": None,
+                               "children": [{"name": "mmcblk0p1", "fstype": "exfat", "mountpoint": None}]}]}
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        out = json.dumps(lsblk) if cmd[0] == "lsblk" else ""
+        return type("P", (), {"stdout": out, "returncode": 0, "stderr": ""})()
+    monkeypatch.setattr(a, "run", fake_run)
+    monkeypatch.setattr(a, "mounts", lambda path=None: [("/dev/mmcblk0p1", "/run/media/steamos/CARD", "exfat",
+                                                         ["rw", "relatime"]), ("proc", "/proc", "proc", ["rw"])])
+    monkeypatch.setattr(a, "cmd_drives", lambda args: {"drives": [{"id": "internal", "internal": True}]})
+    kernel = ("Nov 21 02:55:17 frame kernel: mmc0: Card stuck being busy! __mmc_poll_for_busy\n"
+              "Nov 21 02:55:18 frame kernel: usb 1-1: new device\n"
+              "Nov 21 02:55:19 frame kernel: mmc0: error -110 whilst initialising SD card\n")
+    r = a.storage_report(kernel)
+    assert r["drives"] == [{"id": "internal", "internal": True}]
+    assert r["block_devices"][0]["name"] == "mmcblk0"
+    assert r["media_mounts"] == [{"device": "/dev/mmcblk0p1", "path": "/run/media/steamos/CARD", "fstype": "exfat",
+                                  "options": "rw,relatime"}]
+    assert len(r["sd_kernel"]) == 2 and "error -110" in r["sd_kernel"][1]
+    lsblk_cmd = next(c for c in calls if c[0] == "lsblk")
+    assert "UUID" not in lsblk_cmd[-1] and "SERIAL" not in lsblk_cmd[-1]
+
+
+def test_bundle_has_the_frames_drives(tmp_path):
+    class Target(FakeTarget):
+        def __init__(self, storage):
+            self.storage = storage
+
+        def collect_diag(self, package=None):
+            res = super().collect_diag(package)
+            if package is None and self.storage:
+                res["host"]["storage"] = self.storage
+            return res
+
+        def drives(self):
+            return [{"id": "internal", "label": "Internal storage"}]
+
+    _game(tmp_path)
+    out = bundle.collect([], Target({"drives": [], "sd_kernel": ["mmc0: error -110"]}), dest=tmp_path / "a")
+    with zipfile.ZipFile(out) as z:
+        assert json.loads(z.read("frame/storage.json"))["sd_kernel"] == ["mmc0: error -110"]
+        assert "storage" not in json.loads(z.read("frame/host.json"))
+    out = bundle.collect([], Target(None), dest=tmp_path / "b")  # an older agent: the drives list from the app
+    with zipfile.ZipFile(out) as z:
+        assert json.loads(z.read("frame/storage.json")) == {"drives": [{"id": "internal",
+                                                                         "label": "Internal storage"}]}
+
+
 def test_bundle_offline_and_app_only(tmp_path):
     out = bundle.collect(None, None, dest=tmp_path / "x.zip")
     assert out == tmp_path / "x.zip"
@@ -329,6 +385,7 @@ def test_agent_collect_diag(monkeypatch, tmp_path):
     (xr / "XRService-12-31-50.log").write_text("xr")
     host = a.cmd_collect_diag({})
     assert host["agent_version"] == a.AGENT_VERSION and "openxr_layers" in host["host"]
+    assert set(host["host"]["storage"]) == {"drives", "block_devices", "media_mounts", "sd_kernel"}
     # (plus the previous boot's journal excerpts when this machine has a journal)
     assert {k: v for k, v in host["files"].items() if not k.startswith("previous-boot")} == \
         {"XRService-12-31-50.log": "xr"}

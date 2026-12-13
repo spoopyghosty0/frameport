@@ -31,6 +31,8 @@ app/display.json             Flet/Flutter versions and last window state; on nat
                              System event records (last 30 minutes; timestamps, providers and IDs only)
 frame/info.json              agent `info` (SteamOS build, Lepton, Proton, installed games, kernel keys)
 frame/host.json              OpenXR runtime + explicit layers, podman containers, containers.conf, uptime
+frame/storage.json           drives as FramePort sees them, block devices (lsblk: no UUIDs/serials), mounts under
+                             /run/media, this boot's SD slot kernel lines (mmc); older agents: the drives only
 frame/XRService-*.log        the Frame's OpenXR runtime (SteamVR XRService) log, newest
 games/<pkg>/entry.json       library entry: analysis, recipe, build checks, installs, last_test (store text dropped)
 games/<pkg>/recipe.yaml      the recipe in catalog form;  catalog-<origin>.yaml = the catalog entry it came from

@@ -38,6 +38,8 @@ Created by FramePort {version} on {created}. Personal data was replaced by place
 | app/usb.json | the USB cable link from this PC: its addresses next to the Frame's USB address, its network adapters |
 | frame/info.json, frame/host.json | the Frame: SteamOS build, Lepton/Proton, OpenXR runtime, podman, kernel, USB"""
 """ keys |
+| frame/storage.json | the Frame's drives as FramePort sees them, block devices (lsblk), mounts under /run/media,"""
+""" SD card kernel lines |
 | games/<pkg>/entry.json | the library entry: analysis, recipe, build checks, installs, last launch test |
 | games/<pkg>/recipe.yaml | the recipe in catalog form (catalog/games/<pkg>.yaml) |
 | games/<pkg>/triage.json | the newest launch log re-triaged with the triage signatures of this app version |
@@ -407,14 +409,25 @@ def collect(packages: list[str] | None, target=None, reporter: Reporter | None =
     if info:
         w.json("frame/info.json", info)
     if target is not None:
+        storage = None
         try:
             host = target.collect_diag(None)
             if host:
-                w.json("frame/host.json", host.get("host") or host)
+                facts = host.get("host") or host
+                storage = facts.pop("storage", None) if isinstance(facts, dict) else None
+                w.json("frame/host.json", facts)
                 for name, text in (host.get("files") or {}).items():
                     w.text("frame/" + name, text or "")
         except Exception as exc:  # noqa: BLE001
             w.warnings.append(f"{target.label}: host info: {exc}")
+        # the drives FramePort sees, block devices, SD card kernel lines (GitHub #361); older agents: the drives only
+        if storage is None and hasattr(target, "drives"):
+            try:
+                storage = {"drives": target.drives()}
+            except Exception as exc:  # noqa: BLE001
+                w.warnings.append(f"{target.label}: drives: {exc}")
+        if storage is not None:
+            w.json("frame/storage.json", storage)
     games = []
     for pkg in packages or []:
         reporter.check_cancel()
