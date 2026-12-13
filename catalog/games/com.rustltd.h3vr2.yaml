@@ -1,9 +1,15 @@
 package: com.rustltd.h3vr2
 title: Hot Dogs, Horseshoes & Hand Grenades 2
 status: works
-notes: Needs the game's content files (footlong.*.hdog, ~2.5 GB, from Android/obb/com.rustltd.h3vr2 on the Quest, same game
-  version as the APK) in a folder named com.rustltd.h3vr2 (or obb/) next to the APK; without them it stays at the logos.
-  Loading the campaign (Facility) sometimes hangs the GPU; starting again gets past it.
+notes: Needs the game's content files (footlong.*.hdog, ~2.5 GB, from Android/obb/com.rustltd.h3vr2 on the Quest,
+  same game version as the APK) in a folder named com.rustltd.h3vr2 (or obb/) next to the APK; without them it stays
+  at the logos. Loading the campaign (Facility) sometimes hangs the GPU; starting again gets past it.
+details: Reported working with this set on game versions 20261029D to 20261130D (GitHub 629, 631, 640, 643, 652,
+  654, 704, 723). The game lowers its own render resolution inside an unchanged eye buffer (low resolution by default,
+  GitHub 631), so Keep full resolution is on; it holds 72 Hz that way (GitHub 652). One report without Keep full
+  resolution (GitHub 640) saw the top left of the right eye's image cut off unless the resolution scale was 1.4;
+  no other report or diagnostics log shows that, so the scale stays at the default. Extra OVRPort patches (space
+  warp / controller offset off) and Unity MSAA off are not needed (GitHub 645).
 tested_version: 20261130D
 engine: Unity
 xr: OpenXR
