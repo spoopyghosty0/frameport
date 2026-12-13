@@ -1,4 +1,5 @@
-"""Controller preferences at the library boundary; recipe and configuration identities stay preference-free."""
+"""Player preferences at the library boundary (default controller buttons, default render resolution); recipe and
+configuration identities stay preference-free."""
 from __future__ import annotations
 
 from . import library
@@ -17,10 +18,26 @@ def quest_buttons_default() -> int:
     return int(value) if value in (0, 1, 2, 3, "0", "1", "2", "3") else 0
 
 
+# Settings → Render resolution (GitHub #685): the resolution scale of games whose recipe doesn't set one (a catalog
+# recipe's value or the player's own per-game value wins), the same range and step as Game settings' slider
+SCALE = "adapter.scale"
+SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 2.0, 0.1
+
+
+def scale_default() -> float:
+    try:
+        value = float(library.setting("render.scale", 1.0))
+    except (TypeError, ValueError):
+        return 1.0
+    if not SCALE_MIN <= value <= SCALE_MAX:
+        return 1.0
+    return round(round(value / SCALE_STEP) * SCALE_STEP, 1)
+
+
 def effective_adapter_settings(patches: dict) -> dict:
     from ..patches.frame.headset_model import adapter_settings
 
-    return adapter_settings(patches, defaults={"quest_buttons": quest_buttons_default()})
+    return adapter_settings(patches, defaults={"quest_buttons": quest_buttons_default(), "scale": scale_default()})
 
 
 def _adapter_current(game: dict, installed: dict) -> bool:
@@ -62,3 +79,28 @@ def apply_default(target, reporter) -> dict[str, list[str]]:
         when = "next launch" if current else "needs Update on Frame first"
         reporter.log(f"{package}: quest_buttons={mode} ({when})")
     return {"applied": applied, "needs_update": needs_update}
+
+
+def apply_scale_default(target, reporter) -> list[str]:
+    """Push the default render resolution to installed games that follow it (no adapter.scale in their recipe): a
+    live setting (settings.conf), used from each game's next start; FrameBridge has read `scale` from the start."""
+    scale = scale_default()
+    reporter.stage("Apply render resolution")
+    games = {g["package"]: g for g in library.games()}
+    applied = []
+    for installed in target.installed():
+        reporter.check_cancel()
+        package = installed["package"]
+        game = games.get(package, {})
+        if installed.get("kind", "quest") != "quest" or game.get("kind", "quest") != "quest":
+            continue
+        if ((game.get("analysis") or {}).get("extra") or {}).get("vr_kind", "quest") == "none":
+            continue  # an ordinary Android app: no FrameBridge
+        patches = (game.get("recipe") or {}).get("patches") or {}
+        recorded = (installed.get("recipe") or {}).get("patches") or []
+        if SCALE in patches or (not game and SCALE in recorded):
+            continue
+        target.set_settings(package, {"scale": scale})
+        applied.append(package)
+        reporter.log(f"{package}: scale={scale} (next launch)")
+    return applied

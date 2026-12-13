@@ -203,6 +203,10 @@ HELP: dict[str, str] = _Translated({
     "frame_summary": "Quest ✓: Lepton is installed, so Quest games can run. PC VR ✓: Proton is installed, so PC VR "
                      "games can run on the Frame.",
     # ---- settings
+    "render_scale": "Supersampling for all games at once: games render at this multiple of their own resolution. "
+                    "A tested recipe that sets a resolution for its game (e.g. a lower one for a heavy game) keeps "
+                    "it, and a value you set in a game's Game settings always wins. Saving Game settings with the "
+                    "default's value makes the game follow the default again.",
     "quest_buttons": "Quest games bind Touch controllers. SteamVR normally repeats Touch Y/B on three top "
                      "buttons. Mirror gives the bottom and inner buttons X/A, the top and outer Y/B. Quest pair "
                      "uses two diagonal buttons per hand. One hand puts A, B, X and Y on the right controller's "

@@ -25,14 +25,15 @@ TOOL_WHY = {"java": tr("Runs OVRPort and apksigner"), "overport": tr("Converts Q
 # the page's sections in order (the index on the left lists them): what most users need first (updates of the app and
 # their games, installing, where games come from, looks), then what only some need (link handlers, tools FramePort
 # manages itself, PC VR on this PC), "Uninstall FramePort" last
-SECTIONS = ("updates", "installing", "controllers", "folders", "artwork", "appearance", "data", "feedback", "links",
-            "tools", "pc", "about", "remove")
+SECTIONS = ("updates", "installing", "controllers", "resolution", "folders", "artwork", "appearance", "data",
+            "feedback", "links", "tools", "pc", "about", "remove")
 
 
 def section_titles() -> dict[str, str]:
     """Index labels of SECTIONS (the sections' own headings may be longer)."""
     return {"appearance": tr("Appearance"), "updates": tr("Updates"), "links": tr("Install links"),
             "folders": tr("Library folders"), "artwork": tr("Artwork"), "controllers": tr("Controllers"),
+            "resolution": tr("Render resolution"),
             "installing": tr("Installing"), "tools": tr("Tools"), "pc": tr("This PC"), "data": tr("Data"),
             "feedback": tr("Problems and feedback"), "about": tr("About"), "remove": tr("Uninstall FramePort")}
 
@@ -228,6 +229,42 @@ class SettingsView:
                       "Each game's Game settings can override it. Changes take effect at the next launch. "
                       "Games installed before this feature need Update on Frame once for the mode to work.")),
             C.link(tr("Controller mapping guide"), REPO_URL + "/blob/main/docs/CONTROLLERS.md"),
+            *([C.secondary(tr("Apply to installed games now"), G.SYNC, apply)]
+              if app.frame_state == "connected" else []),
+        ], spacing=T.S3, horizontal_alignment=ft.CrossAxisAlignment.START)
+
+    def render_resolution(self) -> ft.Control:
+        """The default render resolution (GitHub #685): games whose recipe sets none use it; Game settings and
+        tested recipes set their own."""
+        from ...core import controllers, library
+
+        app = self.app
+        lo, hi, step = controllers.SCALE_MIN, controllers.SCALE_MAX, controllers.SCALE_STEP
+        scale = controllers.scale_default()
+        readout = C.body(f"{scale:.1f}×", T.TEXT, weight=ft.FontWeight.W_600)
+
+        def changed(e):
+            value = round(round(float(e.control.value) / step) * step, 1)
+            library.set_setting("render.scale", value)
+            readout.value = f"{value:.1f}×"
+            C.update(readout)
+
+        def apply(e):
+            def run(job):
+                done = controllers.apply_scale_default(app.target, job.reporter)
+                return tr_n("Applied to {n} game. Takes effect at the next launch.",
+                            "Applied to {n} games. Takes effect at the next launch.", len(done))
+            app.submit(tr("Apply render resolution to installed games"), run, kind="tool-frame")
+
+        slider = ft.Slider(min=lo, max=hi, divisions=round((hi - lo) / step), value=scale, active_color=T.ACCENT,
+                           width=T.px(320), on_change_end=changed)
+        return ft.Column([
+            C.body(tr("The render resolution of every game that doesn't set its own. Higher is sharper but slower; "
+                      "1.0× is each game's own resolution.")),
+            ft.Row([C.body(tr("Default render resolution"), T.TEXT, weight=ft.FontWeight.W_500), slider,
+                    readout], spacing=T.S3, vertical_alignment=ft.CrossAxisAlignment.CENTER, wrap=True),
+            C.meta(tr("Tested recipes that set a resolution keep theirs, and a game's own Game settings value wins. "
+                      "Used when installing or updating games; Apply sends it to installed games now.")),
             *([C.secondary(tr("Apply to installed games now"), G.SYNC, apply)]
               if app.frame_state == "connected" else []),
         ], spacing=T.S3, horizontal_alignment=ft.CrossAxisAlignment.START)
@@ -807,6 +844,8 @@ class SettingsView:
             "controllers": C.section(tr("Controllers"), C.card(self.controllers(), padding=T.S4),
                                      help="quest_buttons",
                                      badge=C.pill(tr("experimental"), T.WARN, tooltip=C.tip(HELP["experimental"]))),
+            "resolution": C.section(tr("Render resolution"), C.card(self.render_resolution(), padding=T.S4),
+                                    help="render_scale"),
             "tools": C.section(tr("Tools"), C.card(self.tools, padding=ft.Padding(T.S4, T.S2, T.S4, T.S2)),
                                subtitle=tr("FramePort keeps its own copies; nothing is installed system-wide"),
                                action=ft.Row([C.ghost(tr("Update tools"), ft.Icons.UPDATE_ROUNDED,

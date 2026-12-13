@@ -10,7 +10,7 @@ import flet as ft
 
 from ... import pipeline
 from ...core import library
-from ...core.controllers import QUEST_BUTTONS, effective_adapter_settings, quest_buttons_default
+from ...core.controllers import QUEST_BUTTONS, effective_adapter_settings, quest_buttons_default, scale_default
 from ...i18n import tr
 from ...patches import base
 from ...patches.settings import (
@@ -75,7 +75,11 @@ def save_to_recipe(package: str, values: dict, *, inherit_quest_buttons: bool | 
     for key in SPECS:
         pid = f"adapter.{key}"
         v = _num(key, values.get(key, default(key)))
-        if (inherit_quest_buttons if key == "quest_buttons" else v == default(key)):
+        # the render resolution follows Settings' default while it equals it (GitHub #685); another value is kept
+        # per game, 1.0 too when the default is another value
+        inherit = (inherit_quest_buttons if key == "quest_buttons" else
+                   abs(v - scale_default()) < 1e-6 if key == "scale" else v == default(key))
+        if inherit:
             r.patches.pop(pid, None)
             r.reasons.pop(pid, None)
         else:
@@ -207,6 +211,9 @@ def _open(app: FramePortApp, package: str, g: dict | None, values: dict, foveati
         ui = UI[key]
         label = tr(ui["label"]) if ui.get("label") else tr(base.get(f"adapter.{key}").title)
         help_text = tr(ui["help"]) if ui.get("help") else tr(base.get(f"adapter.{key}").description)
+        if key == "scale" and g is not None:
+            help_text += " " + tr("Your default for all games: {scale} (Settings → Render resolution).").format(
+                scale=UI["scale"]["control"][4].format(scale_default()))
         controls[key] = control_for(key)
         title = C.body(label, T.TEXT, weight=ft.FontWeight.W_500)
         if base.get(f"adapter.{key}").experimental:

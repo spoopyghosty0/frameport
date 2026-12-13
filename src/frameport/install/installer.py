@@ -83,6 +83,7 @@ def configuration_args(entry: dict, recipe: Recipe) -> dict:
     settings = dict(applied["settings"])
     # Preferences affect the runtime payload, never the recorded fingerprint.
     settings["quest_buttons"] = ctx.adapter_settings["quest_buttons"]
+    settings["scale"] = ctx.adapter_settings["scale"]  # the default render resolution unless the recipe sets one
     if foveation_preference(entry).get("mode") in ("tracked", "fixed"):
         settings.update(foveation_fix=1, foveation_storage_fix=1)
     return dict(settings=settings, files={k: v.decode() if isinstance(v, bytes) else v

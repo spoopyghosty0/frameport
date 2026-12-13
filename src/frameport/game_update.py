@@ -59,14 +59,26 @@ def configuration_matches(recipe: dict, applied: str | None, package: str = "", 
     current = configuration(recipe, package, superseded)
     if fingerprint(current) == applied:
         return True
-    if "adapter.quest_buttons" in (recipe.get("patches") or {}):
+    patches = recipe.get("patches") or {}
+    # set_settings records the live value in the agent's configuration fingerprint. Any inherited controller mode is
+    # current: changing the library default is applied explicitly, without making the whole library outdated. An
+    # inherited render resolution (GitHub #685) is current at the library's default (pushed by Settings' Apply);
+    # another value is an old per-game one, which must go when the game's own value was removed.
+    from .core.controllers import scale_default
+
+    modes = [None] if "adapter.quest_buttons" in patches else [None, 0, 1, 2, 3]
+    scales = [None] if "adapter.scale" in patches else [None, scale_default()]
+    if modes == [None] and scales == [None]:
         return False
-    # set_settings records the live value in the agent's configuration fingerprint. Any inherited mode is
-    # current: changing the library default is applied explicitly, without making the whole library outdated.
-    for mode in (1, 2, 3):
-        current["settings"]["quest_buttons"] = mode
-        if fingerprint(current) == applied:
-            return True
+    for mode in modes:
+        for scale in scales:
+            candidate = {**current, "settings": dict(current["settings"])}
+            if mode is not None:
+                candidate["settings"]["quest_buttons"] = mode
+            if scale is not None:
+                candidate["settings"]["scale"] = scale
+            if fingerprint(candidate) == applied:
+                return True
     return False
 
 
