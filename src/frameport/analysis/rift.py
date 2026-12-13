@@ -527,7 +527,10 @@ def launch_mode(folder: Path, exe_rel: str, engine: str, libovr: bool, openxr: b
         if vd:
             return "native", _vd_to_steamvr(vd), "VD.bat (Oculus HMD module → OpenXR)"
         if engine == "Unity":
-            return "native", "-vrmode OpenVR", "Unity build with SteamVR support"
+            # only with Unity's openvr_api plugin: a Unity build with OpenXR alone runs without arguments
+            # (GitHub #662: Beat Saber in OpenVR mode had no controllers; the catalog recipe runs it through OpenXR)
+            return ("native", "-vrmode OpenVR", "Unity build with SteamVR support") if openvr else \
+                ("native", "", "Unity build with OpenXR support")
         return ("native", "-hmd=OpenXR", "Unreal build with the OpenXR plugin") if openxr else \
             ("native", "-hmd=SteamVR", "Unreal build with the SteamVR plugin")
     return "revive", "", ""

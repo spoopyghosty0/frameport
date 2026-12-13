@@ -537,8 +537,17 @@ def test_openvr_native_routing(tmp_path):
     assert a2.extra["launch"] == "native" and a2.extra["launch_args"] == "-vrmode OpenVR"
     r2 = engine.suggest(a2)
     assert "pcvr.revive" not in r2.patches and r2.patches["pcvr.launch_args"] == {"args": "-vrmode OpenVR"}
-    # without openvr_api: Oculus only -> FramePort's Revive
+    # LibOVR + OpenXR, no openvr_api (GitHub #662, Beat Saber): native through OpenXR, no -vrmode OpenVR
     (g / "openvr_api64.dll").unlink()
+    (g / "SteamVR Game.exe").write_bytes(make_pe(imports=("kernel32.dll",)))
+    (g / "openxr_loader.dll").write_bytes(make_pe())
+    a4 = rift.analyze(g)
+    assert a4.extra["launch"] == "native" and a4.extra["launch_args"] == "" and "OpenXR" in a4.xr
+    assert "pcvr.revive" not in engine.suggest(a4).patches
+    assert rift.launch_mode(g, "SteamVR Game.exe", "Unity", True, True, False, []) == \
+        ("native", "", "Unity build with OpenXR support")
+    (g / "openxr_loader.dll").unlink()
+    # without openvr_api: Oculus only -> FramePort's Revive
     (g / "SteamVR Game.exe").write_bytes(make_pe(imports=("kernel32.dll",)))
     a3 = rift.analyze(g)
     assert a3.extra["launch"] == "revive" and a3.extra["needs_revive"] and not a3.extra["frame_native"]
