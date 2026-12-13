@@ -1,0 +1,30 @@
+package: com.resolutiongames.catr.ovr.quest
+title: Carly and the Reaperman
+status: issues
+notes: 'Grab doesn''t work: squeezing the grip buttons doesn''t close the Reaperman''s hands, so blocks can''t be
+  picked up.'
+tested_version: '1.25'
+engine: Unity
+xr: VrApi
+frame:
+- frame.unity_no_msaa
+- frame.unity_oculus_check
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_runtime_msaa_off
+- frame.hw_video_decode
+- frame.unity_gl_shim
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  pose_time_fix: 1
+verified:
+  date: '2026-11-25'
+  known_good_sha256: d1a8b64b6a476844de8187e43fe3d22b4cc08835264356193777288181ed3ad0
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261022.6150929'
+  agent: 129
+  issue: 691
+source_hint: com.resolutiongames.catr.ovr.quest

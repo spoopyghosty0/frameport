@@ -1,0 +1,25 @@
+package: com.DDXR.Contour
+title: Contour
+status: works
+tested_version: '8.1'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.meta_permissions
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.oculusos
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  scene_emul: 1
+verified:
+  date: '2026-11-21'
+  known_good_sha256: a3dc853a63fedd22f7f98885d7f1539a67516987b164e6d97b19319410041766
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 670
+source_hint: Contour

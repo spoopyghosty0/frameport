@@ -1,0 +1,23 @@
+package: com.OwlchemyLabs.CosmoniousHigh
+title: Cosmonious High
+status: works
+tested_version: '27787'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-23'
+  known_good_sha256: af55488a9d992a95671c47c88b1ca481b53aadd54af28df6e8569a0b52502291
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 688
+source_hint: Cosmonious High

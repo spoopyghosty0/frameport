@@ -1,0 +1,20 @@
+package: com.nuvio.tv
+title: Nuvio
+status: issues
+notes: Android's home screen wallpaper shows above and below the app window.
+details: 'Open-source Android TV media app, installed unchanged: NuvioMedia/NuvioTV GitHub release 1.1.1, app-full-arm64-v8a-release.apk.'
+tested_version: 1.1.1
+engine: Other
+xr: '?'
+frame:
+- frame.hw_video_decode
+as_is: true
+verified:
+  date: '2026-11-25'
+  known_good_sha256: 0f3418e39457c48216d9e62ca79b7c5a40501891812e6750f65a997fa3149683
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 692
+source_hint: NuvioTV

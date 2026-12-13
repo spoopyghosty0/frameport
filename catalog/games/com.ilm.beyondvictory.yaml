@@ -1,0 +1,29 @@
+package: com.ilm.beyondvictory
+title: 'Star Wars: Beyond Victory'
+status: works
+notes: Runs great at 2016x2016 in both MR & full VR modes. Holding 72hz
+tested_version: 1.0.0+922635.cl.545962
+engine: Unreal
+xr: OpenXR
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.meta_permissions
+- frame.asset_files
+- frame.gms_platform_version
+- frame.unreal_ovrp_entrypoints
+- frame.hw_video_decode
+- frame.oculusos
+adapter:
+  haptic_fix: 1
+  scene_emul: 1
+  fixed_resolution: 1
+verified:
+  date: '2026-11-15'
+  known_good_sha256: 45573e696b5c6904ae404718d84e0b014800478aa888cefe1f189a2d2b4a1fcc
+  app: 1.4.0
+  overport_cli: 1.2.5
+  frame_build: '20261113.6134720'
+  agent: 125
+  issue: 655
+source_hint: Star Wars- Beyond Victory

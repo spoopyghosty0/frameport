@@ -1,0 +1,25 @@
+package: com.VerticalRobot.RedMatter
+title: Red Matter
+status: issues
+notes: Shows ILLEGAL COPY and quits after about 20 minutes (the game's copy-protection check; FramePort doesn't
+  bypass it).
+tested_version: 1.0.013
+engine: Unreal
+xr: OpenXR
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.hw_video_decode
+- frame.unreal_noreserve
+adapter:
+  haptic_fix: 1
+  wait_balance: 1
+verified:
+  date: '2026-12-01'
+  known_good_sha256: bf776de58ba3902d78f767b6818ba2786b6963868b961a775e2c2db3a1a50915
+  app: 1.4.2.dev753
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 712
+source_hint: hypnos-Android-Shipping-arm64

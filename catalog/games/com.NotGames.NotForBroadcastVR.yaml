@@ -1,0 +1,28 @@
+package: com.NotGames.NotForBroadcastVR
+title: Not For Broadcast
+status: works
+notes: Saves and loads work.
+tested_version: 1.8.1275
+engine: Unity
+xr: VrApi
+frame:
+- frame.unity_oculus_check
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_runtime_msaa_off
+- frame.hw_video_decode
+- frame.unity_gl_shim
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  scale: 1.4
+verified:
+  date: '2026-12-12'
+  known_good_sha256: 91c8dd6edd7af92745dec34f5abfd64e5276554e63a9e899ca3d520d24f94592
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 748
+source_hint: Not For Broadcast

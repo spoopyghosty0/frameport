@@ -1,0 +1,37 @@
+package: com.epicgames.PolarisTest
+title: BrushHammer Miniature Painter
+status: works
+notes: 'Mixed reality is off: with emulated passthrough the scene showed inside out (GitHub 710). Locked at 72 Hz
+  with resolution scale 1.4 and Keep full resolution.'
+tested_version: 1.2.69
+engine: Unreal
+xr: OpenXR
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.nodebug
+- frame.meta_permissions
+- frame.unreal_skip_obb_check
+- frame.gms_platform_version
+- frame.unreal_ovrp_entrypoints
+- frame.hw_video_decode
+- frame.unreal_noreserve
+- frame.oculusos
+- frame.stable_android_id
+adapter:
+  equirect_emul: 1
+  haptic_fix: 1
+  scene_emul: 1
+  alpha_blend_emul: 0
+  scale: 1.4000000000000001
+  fixed_resolution: 1
+  passthrough_emul: 0
+verified:
+  date: '2026-11-30'
+  known_good_sha256: 6e892ece1f43971f383448b1d8b3a9d8c85ddf02af0f866566c8b1d6336d373c
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261125.6132624'
+  agent: 129
+  issue: 711
+source_hint: com.epicgames.PolarisTest

@@ -1,0 +1,25 @@
+package: com.psytecgames.windlands.quest.applab
+title: Windlands
+status: works
+notes: Works out of the box at a solid 72 fps. No anti-aliasing (the Frame's eye images have no MSAA).
+tested_version: 1.5.89
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_runtime_msaa_off
+- frame.unity_gl_shim
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-12-03'
+  known_good_sha256: 54e0732021c0b375e96c171a498e0b3fb19c296f881c5826e50ec849af637b73
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 721
+source_hint: Windlands

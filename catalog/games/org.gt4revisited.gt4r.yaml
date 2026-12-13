@@ -1,0 +1,21 @@
+package: org.gt4revisited.gt4r
+title: GT4 Revisited
+status: issues
+notes: 'Needs your own GT4 disc image. The ISO picker freezes: put GT4.iso in the Frame''s shared storage (/sdcard)
+  and create files/config.ini in the game''s internal data folder (<game folder>/lepton-data/internal/org.gt4revisited.gt4r/files/)
+  with the two lines [game] and disc = /sdcard/GT4.iso. A config.ini in Android/data/org.gt4revisited.gt4r/files
+  is ignored.'
+tested_version: 0.1.3
+engine: Other
+xr: OpenXR
+frame:
+- frame.sdl_clipboard
+verified:
+  date: '2026-12-02'
+  known_good_sha256: 8f7aa4f8d42ef3018ac9e4a6a94c55efc12ad003be942ca36a99a39bd6fe0bdc
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 717
+source_hint: gt4r-quest

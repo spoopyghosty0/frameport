@@ -27,6 +27,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Attack on Titan VR: Unbreakable | Quest | ✅ Works |  |
 | Audica | Quest | ✅ Works |  |
 | AugmentedEmpire | Quest | ✅ Works |  |
+| BadmintonTrainingSim | Quest | ✅ Works |  |
 | BAM | Quest | ✅ Works |  |
 | Barbaria | Quest | ✅ Works |  |
 | BARTENDER VR SIMULATOR | Quest | ✅ Works |  |
@@ -38,19 +39,26 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Beat Saber | Quest | ✅ Works |  |
 | Beat Saber | PC VR | ✅ Works |  |
 | Beat Saber (co-existence build) | Quest | ✅ Works |  |
+| Besiege VR | Quest | ✅ Works |  |
 | Black Hole Pool | Quest | ✅ Works |  |
 | Blade & Sorcery: Nomad | Quest | ✅ Works |  |
 | BlazeRush | Quest | ✅ Works |  |
 | BodyCombat | Quest | ✅ Works |  |
 | BONELAB | Quest | ✅ Works |  |
 | Breathedge VR | Quest | ✅ Works |  |
+| BrushHammer Miniature Painter | Quest | ✅ Works |  |
+| Bulletstorm VR | Quest | ✅ Works |  |
 | C-Smash VRS | Quest | ✅ Works |  |
+| Cactus Cowboy 3 | Quest | ✅ Works |  |
 | Carve Snowboarding | Quest | ✅ Works |  |
+| CarX Rally | Quest | ✅ Works |  |
 | Caves | Quest | ✅ Works |  |
 | Cities: VR | Quest | ✅ Works |  |
 | COMPOUND | Quest | ✅ Works |  |
+| Contour | Quest | ✅ Works |  |
 | Cook-Out | Quest | ✅ Works |  |
 | Cosmodread | Quest | ✅ Works |  |
+| Cosmonious High | Quest | ✅ Works |  |
 | CrazyTaxiVR | Quest | ✅ Works |  |
 | Creed | Quest | ✅ Works |  |
 | Crisis Brigade 2 reloaded | Quest | ✅ Works |  |
@@ -65,6 +73,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Deisim | Quest | ✅ Works |  |
 | Demeo | Quest | ✅ Works |  |
 | Demeter | Quest | ✅ Works |  |
+| DeoVR | Quest | ✅ Works |  |
 | DeoVR Hyper | Quest | ✅ Works |  |
 | Dinosaur Island | Quest | ✅ Works |  |
 | Doom3Quest | Quest | ✅ Works |  |
@@ -72,6 +81,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Drums Rock | Quest | ✅ Works |  |
 | Drunkn Bar Fight | Quest | ✅ Works |  |
 | Drunkn Bar Fight 2 - Early Access | Quest | ✅ Works |  |
+| Duck Season Quest | Quest | ✅ Works |  |
 | Eleven Table Tennis | Quest | ✅ Works |  |
 | Eleven: Table Tennis VR | PC VR | ✅ Works |  |
 | EndoparasiticVR | Quest | ✅ Works |  |
@@ -80,6 +90,9 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Eye of the Temple | Quest | ✅ Works |  |
 | First Contact | Quest | ✅ Works |  |
 | Fitness Fables | Quest | ✅ Works |  |
+| Five Nights at Freddy's: Help Wanted | Quest | ✅ Works |  |
+| Five Nights at Frickbears 3 VR | PC VR | ✅ Works |  |
+| FlyVRX - Fighter Jet | Quest | ✅ Works |  |
 | FrenzyVR | Quest | ✅ Works |  |
 | Fruit Ninja | Quest | ✅ Works |  |
 | Fruit Salon | Quest | ✅ Works |  |
@@ -114,6 +127,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Lambda1VR | Quest | ✅ Works |  |
 | Laser Dance | Quest | ✅ Works |  |
 | LEGO® Bricktales | Quest | ✅ Works |  |
+| Lies Beneath | Quest | ✅ Works |  |
 | Little Nightmares VR | Quest | ✅ Works |  |
 | Lost Recipes | Quest | ✅ Works |  |
 | Lucky's Tale | Quest | ✅ Works |  |
@@ -135,10 +149,12 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | NEX Player | Quest | ✅ Works |  |
 | NFL PRO ERA II | Quest | ✅ Works |  |
 | NOPE CHALLENGE | Quest | ✅ Works |  |
+| Not For Broadcast | Quest | ✅ Works |  |
 | Ocean Rift | Quest | ✅ Works |  |
 | Operation Wolf Returns: First Mission VR | Quest | ✅ Works |  |
 | OrbusVR | Quest | ✅ Works |  |
 | Orcs Must Die: By The Blade | Quest | ✅ Works |  |
+| Out of Scale | Quest | ✅ Works |  |
 | palazzo_santacruz | Quest | ✅ Works |  |
 | Path of the Warrior | Quest | ✅ Works |  |
 | Pistol Whip | Quest | ✅ Works |  |
@@ -153,6 +169,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Punch Fit | Quest | ✅ Works |  |
 | QuestCraft | Quest | ✅ Works |  |
 | QuestZDoom | Quest | ✅ Works |  |
+| RaceForNuts | Quest | ✅ Works |  |
 | Racket: Nx | Quest | ✅ Works |  |
 | RacketPinball | Quest | ✅ Works |  |
 | RC Pilot Trainer | Quest | ✅ Works |  |
@@ -167,6 +184,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Scared By Squares | Quest | ✅ Works |  |
 | Sclerosis | Quest | ✅ Works |  |
 | Shadow Point | Quest | ✅ Works |  |
+| SHARKS | Quest | ✅ Works |  |
 | Shoot The Zombirds VR | Quest | ✅ Works |  |
 | Shores of Loci | Quest | ✅ Works |  |
 | SilentSlayer | Quest | ✅ Works |  |
@@ -175,6 +193,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Smash Drums | Quest | ✅ Works |  |
 | Sniper Elite VR | Quest | ✅ Works |  |
 | Sniper Elite VR: Winter Warrior | Quest | ✅ Works |  |
+| Solara One | Quest | ✅ Works |  |
 | Solero | Quest | ✅ Works |  |
 | Space Docker VR | Quest | ✅ Works |  |
 | Space Pirate Trainer Quest | Quest | ✅ Works |  |
@@ -182,6 +201,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Spectre | Quest | ✅ Works |  |
 | Sports Scramble (Santa Cruz) | Quest | ✅ Works |  |
 | Star Wars Pinball VR | Quest | ✅ Works |  |
+| Star Wars: Beyond Victory | Quest | ✅ Works |  |
 | Star Wars: Tales from the Galaxy's Edge | Quest | ✅ Works |  |
 | Stremio | Quest | ✅ Works |  |
 | STRIDE | Quest | ✅ Works |  |
@@ -216,8 +236,10 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | TRIANGLE STRATEGY | Quest | ✅ Works |  |
 | Trombone Champ: Unflattened! | Quest | ✅ Works |  |
 | Trover | Quest | ✅ Works |  |
+| Ultimate Custom Night VR | Quest | ✅ Works |  |
 | Under Cover | Quest | ✅ Works |  |
 | UNDERDOGS | Quest | ✅ Works |  |
+| Underworld Overseer | Quest | ✅ Works |  |
 | UnLoop | Quest | ✅ Works |  |
 | Vacation Simulator | Quest | ✅ Works |  |
 | Vader Immortal: Episode I | Quest | ✅ Works |  |
@@ -232,7 +254,10 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Wallace & Gromit in The Grand Getaway | Quest | ✅ Works |  |
 | Waltz of the Wizard: Extended Edition | Quest | ✅ Works |  |
 | Wander | Quest | ✅ Works |  |
+| Warhammer Survivors | PC VR | ✅ Works |  |
 | WHAT THE BAT? | Quest | ✅ Works |  |
+| Windlands | Quest | ✅ Works |  |
+| ZenVR | Quest | ✅ Works |  |
 | Zero Caliber 2 | Quest | ✅ Works |  |
 | ZombielandVR | Quest | ✅ Works |  |
 | AFFECTED: The Manor | Quest | ⚠️ Works with issues | Gear VR game (32-bit only), runs through FramePort's 32-bit bridge (experimental). |
@@ -240,6 +265,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Ancient_Dungeon | Quest | ⚠️ Works with issues | Multiplayer isn't available (offline). |
 | Arcsmith | Quest | ⚠️ Works with issues | Right eye distorts during movement (unresolved; swap, tracking, Valve layers, depth and pacing ruled out). |
 | BattleTalent | Quest | ⚠️ Works with issues | Plays normally. |
+| Carly and the Reaperman | Quest | ⚠️ Works with issues | Grab doesn't work: squeezing the grip buttons doesn't close the Reaperman's hands, so blocks can't be picked up. |
 | Crefty VR | Quest | ⚠️ Works with issues | Add-ons don't load (they need Meta's servers). |
 | Does it Stack? | Quest | ⚠️ Works with issues | Mixed reality mode does not work (works on Demeo), everything else seems to be OK |
 | Dungeons of Eternity | Quest | ⚠️ Works with issues | It can not connect to servers |
@@ -250,24 +276,30 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | FGO VR | Quest | ⚠️ Works with issues | Audio stuttering and popping sounds |
 | Fisherman | Quest | ⚠️ Works with issues | Loading screens have corruption, but everything works otherwise. |
 | GoldenEye VR | Quest | ⚠️ Works with issues | Sound works (from the second start on some setups). |
+| GT4 Revisited | Quest | ⚠️ Works with issues | Needs your own GT4 disc image. |
 | HardBullet | Quest | ⚠️ Works with issues | Loading screens (a cube overlay) are missing or corrupted up to FramePort 1.2.1; cube_quads (next release) shows them as six panels, not confirmed in the hea… |
 | Homeworld: Vast Reaches | Quest | ⚠️ Works with issues | The game starts but after selecting to start a new game it seems to crash. |
 | Just Dance VR | Quest | ⚠️ Works with issues | Plays; frame.justdance_local_save keeps progress between starts (quit with Exit game). |
+| KAMITSUBAKI CITY VIRTUAL REALITY | Quest | ⚠️ Works with issues | Runs well, but text can't be typed in the game. |
 | Lawn Mowing Simulator VR | Quest | ⚠️ Works with issues | Left eye textures flicker only when mowing in specific areas. |
 | MacacoVR | Quest | ⚠️ Works with issues | 2d loading screens are glitchy, otherwise main gameplay is fine |
 | Majora's Mask VR | Quest | ⚠️ Works with issues | Audio on the file select screen sounds crunchy. |
 | Myst | Quest | ⚠️ Works with issues | Minor graphical glitches on some objects. |
+| Neko Atsume Purrfect (MR) | Quest | ⚠️ Works with issues | The MR room didn't work in the report. |
+| Nuvio | Quest | ⚠️ Works with issues | Android's home screen wallpaper shows above and below the app window. |
 | Phantom: Covert Ops | Quest | ⚠️ Works with issues | DLC/store button crashes (no Meta store). |
 | Pinball FX VR | Quest | ⚠️ Works with issues | The first table plays fine; each table switch makes performance worse. |
 | Pinball FX VR | Quest | ⚠️ Works with issues | Plays; space warp off (fewer stutters). |
 | Plezy | Quest | ⚠️ Works with issues | Some videos play with strong artifacts and wrong colours; the cause is unknown, possibly hardware video decoding. |
 | Port0r: Time Crisis II VR | Quest | ⚠️ Works with issues | Gameplay runs well; cut scenes and the title and game-selection screens after inserting coins don't display properly. |
 | Port0r: Time Crisis VR | Quest | ⚠️ Works with issues | Immersive mode shows a black screen (only the arm and gun); the flat and 3D screen modes work (game menu, setup button). |
+| PrimedGun Echoes | Quest | ⚠️ Works with issues | Boots; the view jitters and audio crackles (statically linked OpenXR loader, see PrimedGun v2). |
 | PrimedGun v2 | Quest | ⚠️ Works with issues | Vulkan via a statically linked Khronos OpenXR loader, which bypasses FrameBridge (the picture jumps). |
 | Puzzling Places | Quest | ⚠️ Works with issues | Works fine, but pointers dont show well on main menu, easy to work around. |
 | Quantum Void | Quest | ⚠️ Works with issues | no hands |
 | Ragnarock | Quest | ⚠️ Works with issues |  |
 | Real VR Fishing | Quest | ⚠️ Works with issues | Seems to be almost 100% functional with meta permissions enabled. |
+| Red Matter | Quest | ⚠️ Works with issues | Shows ILLEGAL COPY and quits after about 20 minutes (the game's copy-protection check; FramePort doesn't bypass it). |
 | Silhouette | Quest | ⚠️ Works with issues | Hand-tracking game; the Frame synthesizes hands from controllers, so it is janky. |
 | SmartTube | Quest | ⚠️ Works with issues | Android's home screen shows for a few seconds while the app starts (normal for flat Android apps; longest on the first start after an install). |
 | Spunky Dungeon | Quest | ⚠️ Works with issues | Gear VR / Oculus Go game (32-bit only), runs through FramePort's 32-bit bridge (experimental). |

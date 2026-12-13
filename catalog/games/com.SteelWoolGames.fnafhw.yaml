@@ -1,0 +1,24 @@
+package: com.SteelWoolGames.fnafhw
+title: 'Five Nights at Freddy''s: Help Wanted'
+status: works
+tested_version: 1.0.6
+engine: Unreal
+xr: VrApi
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.unreal_thumb_touch
+- frame.hw_video_decode
+- frame.unreal_noreserve
+adapter:
+  haptic_fix: 1
+  pose_time_fix: 1
+verified:
+  date: '2026-11-10'
+  known_good_sha256: 00ac209180ad0d68aea7e3e59029299cb646be667133c1de350c1976cff79710
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 616
+source_hint: Five Nights at Freddys- Help Wanted

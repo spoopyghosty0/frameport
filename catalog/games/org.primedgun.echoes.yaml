@@ -1,0 +1,21 @@
+package: org.primedgun.echoes
+title: PrimedGun Echoes
+status: issues
+notes: Boots; the view jitters and audio crackles (statically linked OpenXR loader, see PrimedGun v2).
+tested_version: 1.0.0-alpha.3
+engine: Other
+xr: OpenXR
+frame:
+- frame.static_openxr_loader
+- frame.sdl_clipboard
+device:
+- device.text_input_window
+verified:
+  date: '2026-11-18'
+  known_good_sha256: dad634c09214b75a367b1534bb3c93deaa6f492874b5ee0b3a07b4258e453e16
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261113.6134720'
+  agent: 129
+  issue: 664
+source_hint: PrimedGunEchoes-v1.0.0-alpha.3-Quest

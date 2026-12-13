@@ -1,0 +1,28 @@
+package: jp.mrf.co.hit_point.vneko
+title: Neko Atsume Purrfect (MR)
+status: issues
+notes: The MR room didn't work in the report. MR games need a room saved in the Room tab (Scan room or Use my play
+  area).
+tested_version: 2.3.0
+engine: Unity
+xr: OpenXR
+frame:
+- frame.meta_permissions
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.oculusos
+device:
+- device.text_input_window
+adapter:
+  controller_models: 1
+  haptic_fix: 1
+  scene_emul: 1
+verified:
+  date: '2026-11-14'
+  known_good_sha256: 13c20bee044bc013110f4730ca77468cc5ee23cfc3fc5e5320dfdc177bba29fb
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 639
+source_hint: Neko Atsume Purrfect Kitty Collector

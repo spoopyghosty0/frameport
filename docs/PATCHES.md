@@ -39,7 +39,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Patch Oculus detection for Unity](#patch_oculus_unity) | `patch_oculus_unity` | Patches from OVRPort | default |
 | [Patch Oculus detection for Unreal](#patch_oculus_unreal) | `patch_oculus_unreal` | Patches from OVRPort | default |
 | [Remove localized app names](#patch_remove_localized_names) | `patch_remove_localized_names` | Patches from OVRPort | default |
-| [Remove Unreal's ForceQuit](#patch_remove_unreal_force_quit) | `patch_remove_unreal_force_quit` | Patches from OVRPort | 56 |
+| [Remove Unreal's ForceQuit](#patch_remove_unreal_force_quit) | `patch_remove_unreal_force_quit` | Patches from OVRPort | 63 |
 | [Remove uses-library](#patch_remove_uses_library) | `patch_remove_uses_library` | Patches from OVRPort | default |
 | [Remove VrApi library](#patch_remove_vrapi) | `patch_remove_vrapi` | Patches from OVRPort |  |
 | [Replace application label and icon](#patch_replace_icon_label) | `patch_replace_icon_label` | Patches from OVRPort | default |
@@ -47,10 +47,10 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [VrApi → OpenXR adapter (OVRPort)](#patch_vrapi_openxr) | `patch_vrapi_openxr` | Patches from OVRPort |  |
 | [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 9 |
 | [FrameBridge OpenXR adapter](#frame-adapter) | `frame.adapter` | Steam Frame patches | default |
-| [Content files from the game's data](#frame-asset_files) | `frame.asset_files` | Steam Frame patches | 3 |
+| [Content files from the game's data](#frame-asset_files) | `frame.asset_files` | Steam Frame patches | 4 |
 | [Asset-file service bypass](#frame-asset_files_stub) | `frame.asset_files_stub` | Steam Frame patches |  |
 | [Skip Meta avatars](#frame-avatar_stub) | `frame.avatar_stub` | Steam Frame patches | 1 |
-| [bHaptics: skip the Bluetooth permission request](#frame-bhaptics_permission) | `frame.bhaptics_permission` | Steam Frame patches | 18 |
+| [bHaptics: skip the Bluetooth permission request](#frame-bhaptics_permission) | `frame.bhaptics_permission` | Steam Frame patches | 19 |
 | [BlazeRush: controllers without Meta avatars, own shader cache](#frame-blazerush) | `frame.blazerush` | Steam Frame patches | 1 |
 | [Browser for sign-ins: open pages in Steam's browser](#frame-browser_handoff) | `frame.browser_handoff` | Steam Frame patches | 1 |
 | [Cortopia games: don't wait for Meta's org-scoped id](#frame-cortopia_org_id) | `frame.cortopia_org_id` | Steam Frame patches | 1 |
@@ -58,10 +58,10 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [GAZZLERS: take the Quest platform path](#frame-gazzlers_quest_platform) | `frame.gazzlers_quest_platform` | Steam Frame patches | 1 |
 | [OpenGL ES: multiview shaders on flat panels (HUD, menus)](#frame-gl_multiview_fbo) | `frame.gl_multiview_fbo` | Steam Frame patches | 1 |
 | [GL shim (Mesa GLSL compatibility)](#frame-gl_shim) | `frame.gl_shim` | Steam Frame patches | 2 |
-| [Play services: Android 11 version checks](#frame-gms_platform_version) | `frame.gms_platform_version` | Steam Frame patches | 5 |
+| [Play services: Android 11 version checks](#frame-gms_platform_version) | `frame.gms_platform_version` | Steam Frame patches | 9 |
 | [Godot apps: start without a clipboard service](#frame-godot_clipboard) | `frame.godot_clipboard` | Steam Frame patches | 1 |
-| [Horizon platform stand-in (no licence answers)](#frame-horizon_platform_stub) | `frame.horizon_platform_stub` | Steam Frame patches |  |
-| [Hardware video decoding (H.264, HEVC, VP9)](#frame-hw_video_decode) | `frame.hw_video_decode` | Steam Frame patches | 59 |
+| [Horizon platform stand-in (no licence answers)](#frame-horizon_platform_stub) | `frame.horizon_platform_stub` | Steam Frame patches | 1 |
+| [Hardware video decoding (H.264, HEVC, VP9)](#frame-hw_video_decode) | `frame.hw_video_decode` | Steam Frame patches | 72 |
 | [Interaction SDK: telemetry off](#frame-isdk_telemetry) | `frame.isdk_telemetry` | Steam Frame patches | default |
 | [Just Dance VR: keep progress in the local save](#frame-justdance_local_save) | `frame.justdance_local_save` | Steam Frame patches | 1 |
 | [Keep Android's shared libraries the app uses](#frame-keep_system_libraries) | `frame.keep_system_libraries` | Steam Frame patches | default |
@@ -71,11 +71,11 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Fix Lua startup crashes on Frame](#frame-luajit_pointers) | `frame.luajit_pointers` | Steam Frame patches | 1 |
 | [Start the game in the app's main process](#frame-main_process) | `frame.main_process` | Steam Frame patches | default |
 | [Unity: disable Meta depth occlusion](#frame-meta_depth_occlusion) | `frame.meta_depth_occlusion` | Steam Frame patches | 1 |
-| [Declare Meta-only permissions](#frame-meta_permissions) | `frame.meta_permissions` | Steam Frame patches | 19 |
+| [Declare Meta-only permissions](#frame-meta_permissions) | `frame.meta_permissions` | Steam Frame patches | 26 |
 | [Meta XR Audio: skip Quest telemetry class](#frame-metaxr_telemetry) | `frame.metaxr_telemetry` | Steam Frame patches | default |
-| [Clear android:debuggable](#frame-nodebug) | `frame.nodebug` | Steam Frame patches | 3 |
+| [Clear android:debuggable](#frame-nodebug) | `frame.nodebug` | Steam Frame patches | 4 |
 | [OBB disk images: unpack instead of mounting](#frame-obb_mount_emul) | `frame.obb_mount_emul` | Steam Frame patches |  |
-| [Oculus OS telemetry class stubs](#frame-oculusos) | `frame.oculusos` | Steam Frame patches | 22 |
+| [Oculus OS telemetry class stubs](#frame-oculusos) | `frame.oculusos` | Steam Frame patches | 27 |
 | [Answer Meta's app version check](#frame-ovr_app_version) | `frame.ovr_app_version` | Steam Frame patches | default · 1 |
 | [Fix crash when the game prepares the microphone](#frame-ovr_microphone) | `frame.ovr_microphone` | Steam Frame patches | 1 |
 | [Answer Meta's org-scoped user id request](#frame-ovr_org_scoped_id) | `frame.ovr_org_scoped_id` | Steam Frame patches | default · 3 |
@@ -85,37 +85,37 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Platform compat (ovrMessageType_ToString)](#frame-ovrplatformcompat) | `frame.ovrplatformcompat` | Steam Frame patches | default |
 | [Stub missing Meta platform functions](#frame-ovrstubs) | `frame.ovrstubs` | Steam Frame patches | default |
 | [Unpaired pointer-authentication checks](#frame-pac_hints) | `frame.pac_hints` | Steam Frame patches | 1 |
-| [Photon Voice: skip Android 12 audio routing](#frame-photon_voice_audio_route) | `frame.photon_voice_audio_route` | Steam Frame patches | 8 |
+| [Photon Voice: skip Android 12 audio routing](#frame-photon_voice_audio_route) | `frame.photon_voice_audio_route` | Steam Frame patches | 11 |
 | [QuestCraft: count the Frame's network as online](#frame-pojlib_connection) | `frame.pojlib_connection` | Steam Frame patches | 1 |
-| [SDL apps: start without a clipboard service](#frame-sdl_clipboard) | `frame.sdl_clipboard` | Steam Frame patches | 9 |
+| [SDL apps: start without a clipboard service](#frame-sdl_clipboard) | `frame.sdl_clipboard` | Steam Frame patches | 11 |
 | [Stress Level Zero: let Unity start Vulkan itself](#frame-slz_vulkan_hooks) | `frame.slz_vulkan_hooks` | Steam Frame patches | 1 |
-| [Keep the same Android device id between starts](#frame-stable_android_id) | `frame.stable_android_id` | Steam Frame patches | 5 |
+| [Keep the same Android device id between starts](#frame-stable_android_id) | `frame.stable_android_id` | Steam Frame patches | 22 |
 | [Start straight in VR (skip the 2D launcher)](#frame-start_activity) | `frame.start_activity` | Steam Frame patches |  |
-| [Embedded OpenXR loader: use FrameBridge](#frame-static_openxr_loader) | `frame.static_openxr_loader` | Steam Frame patches |  |
+| [Embedded OpenXR loader: use FrameBridge](#frame-static_openxr_loader) | `frame.static_openxr_loader` | Steam Frame patches | 1 |
 | [Allow swapchains larger than 4096 px](#frame-swapchain_limit) | `frame.swapchain_limit` | Steam Frame patches | default |
 | [Team Beef ports: treat the Frame as a Meta headset](#frame-tbxr_vendor) | `frame.tbxr_vendor` | Steam Frame patches | 3 |
 | [Unity App UI: no Android 12 vibrator](#frame-unity_appui_vibrator) | `frame.unity_appui_vibrator` | Steam Frame patches | 1 |
-| [GL shim for Unity (no multisampled render-to-texture)](#frame-unity_gl_shim) | `frame.unity_gl_shim` | Steam Frame patches | 35 |
-| [Unity: microphone without dropouts](#frame-unity_mic_ring) | `frame.unity_mic_ring` | Steam Frame patches | 2 |
-| [Unity: render each eye separately (no multiview)](#frame-unity_multipass) | `frame.unity_multipass` | Steam Frame patches | 3 |
-| [Unity: disable MSAA](#frame-unity_no_msaa) | `frame.unity_no_msaa` | Steam Frame patches | 11 |
+| [GL shim for Unity (no multisampled render-to-texture)](#frame-unity_gl_shim) | `frame.unity_gl_shim` | Steam Frame patches | 39 |
+| [Unity: microphone without dropouts](#frame-unity_mic_ring) | `frame.unity_mic_ring` | Steam Frame patches | 9 |
+| [Unity: render each eye separately (no multiview)](#frame-unity_multipass) | `frame.unity_multipass` | Steam Frame patches | 4 |
+| [Unity: disable MSAA](#frame-unity_no_msaa) | `frame.unity_no_msaa` | Steam Frame patches | 12 |
 | [Unity: skip OVROverlay layers (fades, splash screens)](#frame-unity_no_overlay_copy) | `frame.unity_no_overlay_copy` | Steam Frame patches | 3 |
-| [Unity: start VR without Meta's system apps](#frame-unity_oculus_check) | `frame.unity_oculus_check` | Steam Frame patches | 16 |
-| [Unity: keep MSAA off at runtime (OVRManager)](#frame-unity_runtime_msaa_off) | `frame.unity_runtime_msaa_off` | Steam Frame patches | 41 |
+| [Unity: start VR without Meta's system apps](#frame-unity_oculus_check) | `frame.unity_oculus_check` | Steam Frame patches | 18 |
+| [Unity: keep MSAA off at runtime (OVRManager)](#frame-unity_runtime_msaa_off) | `frame.unity_runtime_msaa_off` | Steam Frame patches | 45 |
 | [Unity: skip Meta's player-in-room check](#frame-unity_scene_active_rooms) | `frame.unity_scene_active_rooms` | Steam Frame patches | 1 |
-| [Make Unity text fields work](#frame-unity_text_input) | `frame.unity_text_input` | Steam Frame patches | 165 |
+| [Make Unity text fields work](#frame-unity_text_input) | `frame.unity_text_input` | Steam Frame patches | 184 |
 | [Unity: share thread keys (games that run out of them)](#frame-unity_tls_key_pool) | `frame.unity_tls_key_pool` | Steam Frame patches | 1 |
 | [Unity: headset always counts as worn](#frame-unity_user_presence) | `frame.unity_user_presence` | Steam Frame patches | 1 |
 | [GL shim for Unreal (no multisampled render-to-texture)](#frame-unreal_gl_shim) | `frame.unreal_gl_shim` | Steam Frame patches | 1 |
 | [Unreal: match multiview depth to the eye size](#frame-unreal_multiview_depth) | `frame.unreal_multiview_depth` | Steam Frame patches | 1 |
-| [Unreal: reserve memory like on Quest](#frame-unreal_noreserve) | `frame.unreal_noreserve` | Steam Frame patches | 5 |
-| [Unreal: stand-ins for OVRPlugin functions OVRPort lacks](#frame-unreal_ovrp_entrypoints) | `frame.unreal_ovrp_entrypoints` | Steam Frame patches | 8 |
+| [Unreal: reserve memory like on Quest](#frame-unreal_noreserve) | `frame.unreal_noreserve` | Steam Frame patches | 11 |
+| [Unreal: stand-ins for OVRPlugin functions OVRPort lacks](#frame-unreal_ovrp_entrypoints) | `frame.unreal_ovrp_entrypoints` | Steam Frame patches | 10 |
 | [Unreal: Quest controller bindings (RPOC key map)](#frame-unreal_quest_keymap) | `frame.unreal_quest_keymap` | Steam Frame patches | 3 |
 | [Unreal: don't wait for the Quest shader precompile](#frame-unreal_quest_precompile) | `frame.unreal_quest_precompile` | Steam Frame patches | 3 |
-| [Unreal: start without the OBB check](#frame-unreal_skip_obb_check) | `frame.unreal_skip_obb_check` | Steam Frame patches | 16 |
+| [Unreal: start without the OBB check](#frame-unreal_skip_obb_check) | `frame.unreal_skip_obb_check` | Steam Frame patches | 19 |
 | [Unreal: skip the OBB delivery check](#frame-unreal_skip_obb_delivery) | `frame.unreal_skip_obb_delivery` | Steam Frame patches | 1 |
 | [Unreal: bypass the stalled loading splash](#frame-unreal_splash_bypass) | `frame.unreal_splash_bypass` | Steam Frame patches | 1 |
-| [Unreal: thumb follows the capacitive touches](#frame-unreal_thumb_touch) | `frame.unreal_thumb_touch` | Steam Frame patches | 9 |
+| [Unreal: thumb follows the capacitive touches](#frame-unreal_thumb_touch) | `frame.unreal_thumb_touch` | Steam Frame patches | 11 |
 | [USB MIDI: don't poll for USB devices](#frame-usb_midi_watcher) | `frame.usb_midi_watcher` | Steam Frame patches |  |
 | [Vermillion: paint canvases in the scene](#frame-vermillion_scene_canvas) | `frame.vermillion_scene_canvas` | Steam Frame patches | 1 |
 | [Vivox voice chat: skip Android 12 audio routing](#frame-vivox_audio_route) | `frame.vivox_audio_route` | Steam Frame patches | 6 |
@@ -127,13 +127,13 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Pointer start](#adapter-aim_forward) | `adapter.aim_forward` | Game settings |  |
 | [Pointer angle](#adapter-aim_pitch) | `adapter.aim_pitch` | Game settings |  |
 | [Pointer turn](#adapter-aim_yaw) | `adapter.aim_yaw` | Game settings |  |
-| [Fix inside-out mixed reality](#adapter-alpha_blend_emul) | `adapter.alpha_blend_emul` | Game settings |  |
+| [Fix inside-out mixed reality](#adapter-alpha_blend_emul) | `adapter.alpha_blend_emul` | Game settings | 1 |
 | [Use controllers](#adapter-controller_fix) | `adapter.controller_fix` | Game settings | 2 |
-| [Show Steam Frame controllers](#adapter-controller_models) | `adapter.controller_models` | Game settings | 12 |
+| [Show Steam Frame controllers](#adapter-controller_models) | `adapter.controller_models` | Game settings | 14 |
 | [Show cube loading screens](#adapter-cube_quads) | `adapter.cube_quads` | Game settings |  |
 | [Stand in for cube layers](#adapter-cube_standin) | `adapter.cube_standin` | Game settings |  |
 | [Show curved menus and screens](#adapter-cylinder_strips) | `adapter.cylinder_strips` | Game settings |  |
-| [Show 360° backgrounds and videos](#adapter-equirect_emul) | `adapter.equirect_emul` | Game settings | 11 |
+| [Show 360° backgrounds and videos](#adapter-equirect_emul) | `adapter.equirect_emul` | Game settings | 12 |
 | [360° detail](#adapter-equirect_face) | `adapter.equirect_face` | Game settings |  |
 | [360° picture orientation](#adapter-equirect_flip) | `adapter.equirect_flip` | Game settings |  |
 | [360° video frame rate limit](#adapter-equirect_fps) | `adapter.equirect_fps` | Game settings |  |
@@ -145,7 +145,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Colour space support](#adapter-fb_color_space) | `adapter.fb_color_space` | Game settings | 1 |
 | [Foveation bin height](#adapter-fdm_bin_h) | `adapter.fdm_bin_h` | Game settings |  |
 | [Foveation bin width](#adapter-fdm_bin_w) | `adapter.fdm_bin_w` | Game settings |  |
-| [Keep full resolution (no dynamic resolution)](#adapter-fixed_resolution) | `adapter.fixed_resolution` | Game settings | 4 |
+| [Keep full resolution (no dynamic resolution)](#adapter-fixed_resolution) | `adapter.fixed_resolution` | Game settings | 6 |
 | [Upside-down panel images (diagnostics)](#adapter-flip_dump) | `adapter.flip_dump` | Game settings |  |
 | [Fix upside-down menus](#adapter-flip_emul) | `adapter.flip_emul` | Game settings |  |
 | [Rotate panels 180°](#adapter-flip_quads) | `adapter.flip_quads` | Game settings |  |
@@ -160,31 +160,31 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Flat panel diagnostics (log)](#adapter-gl_mv_debug) | `adapter.gl_mv_debug` | Game settings |  |
 | [Keep the game's graphics state (GLES)](#adapter-gl_state_guard) | `adapter.gl_state_guard` | Game settings |  |
 | [Stop buzzing during loading screens](#adapter-haptic_cap) | `adapter.haptic_cap` | Game settings |  |
-| [Fix freezes when controllers vibrate](#adapter-haptic_fix) | `adapter.haptic_fix` | Game settings | 155 |
+| [Fix freezes when controllers vibrate](#adapter-haptic_fix) | `adapter.haptic_fix` | Game settings | 180 |
 | [Vibration strength](#adapter-haptic_scale) | `adapter.haptic_scale` | Game settings |  |
 | [Turn off Quest Vulkan foveation](#adapter-hide_fb_foveation) | `adapter.hide_fb_foveation` | Game settings |  |
-| [Turn off space warp](#adapter-hide_space_warp) | `adapter.hide_space_warp` | Game settings | 5 |
+| [Turn off space warp](#adapter-hide_space_warp) | `adapter.hide_space_warp` | Game settings | 6 |
 | [Controller input diagnostics (log)](#adapter-input_diag) | `adapter.input_diag` | Game settings |  |
 | [Extra diagnostics (log)](#adapter-layer_debug) | `adapter.layer_debug` | Game settings |  |
 | [Drop broken layers](#adapter-layer_fix) | `adapter.layer_fix` | Game settings |  |
 | [Vulkan format workaround](#adapter-mutable_fix) | `adapter.mutable_fix` | Game settings |  |
 | [Unity frame loop: wait for skipped frames](#adapter-ovrp_begin_gate) | `adapter.ovrp_begin_gate` | Game settings | 1 |
 | [Steadier hands (older Unity)](#adapter-ovrp_hold_physics) | `adapter.ovrp_hold_physics` | Game settings | 1 |
-| [See your room](#adapter-passthrough_emul) | `adapter.passthrough_emul` | Game settings | 2 |
+| [See your room](#adapter-passthrough_emul) | `adapter.passthrough_emul` | Game settings | 3 |
 | [Accept performance requests](#adapter-perf_settings_emul) | `adapter.perf_settings_emul` | Game settings |  |
 | [Steadier head tracking](#adapter-pose_consistency) | `adapter.pose_consistency` | Game settings | 2 |
 | [Pose timing diagnostics (log)](#adapter-pose_debug) | `adapter.pose_debug` | Game settings |  |
-| [Fix hands lagging behind controllers](#adapter-pose_time_fix) | `adapter.pose_time_fix` | Game settings | 19 |
+| [Fix hands lagging behind controllers](#adapter-pose_time_fix) | `adapter.pose_time_fix` | Game settings | 22 |
 | [Treat newer Quest controllers as Touch](#adapter-profile_remap) | `adapter.profile_remap` | Game settings |  |
 | [Animate fingers from touch](#adapter-proximity_emul) | `adapter.proximity_emul` | Game settings |  |
 | [Controller buttons](#adapter-quest_buttons) | `adapter.quest_buttons` | Game settings |  |
 | [Keep pictures in bounds](#adapter-rect_clamp) | `adapter.rect_clamp` | Game settings |  |
-| [Refresh rate](#adapter-refresh_rate) | `adapter.refresh_rate` | Game settings | 8 |
+| [Refresh rate](#adapter-refresh_rate) | `adapter.refresh_rate` | Game settings | 10 |
 | [Wait for the game's GPU](#adapter-release_wait) | `adapter.release_wait` | Game settings |  |
 | [Re-create play space](#adapter-respace_kick) | `adapter.respace_kick` | Game settings |  |
-| [Render resolution (supersampling)](#adapter-scale) | `adapter.scale` | Game settings | 20 |
+| [Render resolution (supersampling)](#adapter-scale) | `adapter.scale` | Game settings | 23 |
 | [Room depth](#adapter-scene_depth) | `adapter.scene_depth` | Game settings |  |
-| [Use room layout](#adapter-scene_emul) | `adapter.scene_emul` | Game settings | 28 |
+| [Use room layout](#adapter-scene_emul) | `adapter.scene_emul` | Game settings | 34 |
 | [Room height](#adapter-scene_height) | `adapter.scene_height` | Game settings |  |
 | [Hide play-area size](#adapter-scene_hide_bounds) | `adapter.scene_hide_bounds` | Game settings | 1 |
 | [Scan when requested](#adapter-scene_scan_request) | `adapter.scene_scan_request` | Game settings |  |
@@ -210,7 +210,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Vulkan shader fixes](#adapter-vk_shader_fix) | `adapter.vk_shader_fix` | Game settings | 1 |
 | [Fix depth flicker (Unreal Vulkan)](#adapter-vk_spec_fixes) | `adapter.vk_spec_fixes` | Game settings | 2 |
 | [Vulkan error checks (log)](#adapter-vk_validation) | `adapter.vk_validation` | Game settings |  |
-| [Unstick games at their logo](#adapter-wait_balance) | `adapter.wait_balance` | Game settings | 2 |
+| [Unstick games at their logo](#adapter-wait_balance) | `adapter.wait_balance` | Game settings | 3 |
 | [OpenGL ES shader dump (diagnostics)](#adapter-zink_shader_dump) | `adapter.zink_shader_dump` | Game settings |  |
 | [OpenGL ES shader fixes](#adapter-zink_shader_fix) | `adapter.zink_shader_fix` | Game settings | 2 |
 | [Keep the game's saved resolution in step](#device-config_sync) | `device.config_sync` | Files and settings on the Frame | 1 |
@@ -226,7 +226,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Offline (no network)](#device-offline) | `device.offline` | Files and settings on the Frame |  |
 | [Share a folder with another game](#device-shared_folder) | `device.shared_folder` | Files and settings on the Frame |  |
 | [Controllers as a gamepad (Steam Input)](#device-steam_gamepad) | `device.steam_gamepad` | Files and settings on the Frame | 2 |
-| [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 165 |
+| [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 186 |
 | [Launch options (SteamVR or OpenXR)](#pcvr-launch_args) | `pcvr.launch_args` | PC VR (Proton and Revive) | 2 |
 | [Provide the Oculus runtime from Revive (Frame)](#pcvr-libovr_redirect) | `pcvr.libovr_redirect` | PC VR (Proton and Revive) |  |
 | [No Unreal crash reporter](#pcvr-no_crash_reporter) | `pcvr.no_crash_reporter` | PC VR (Proton and Revive) |  |
@@ -237,9 +237,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Use the repack's launcher (bundled Revive)](#pcvr-repack_launcher) | `pcvr.repack_launcher` | PC VR (Proton and Revive) |  |
 | [Revive (Oculus LibOVR → OpenXR)](#pcvr-revive) | `pcvr.revive` | PC VR (Proton and Revive) |  |
 | [Revive: SteamVR (OpenVR) backend on PC](#pcvr-revive_openvr) | `pcvr.revive_openvr` | PC VR (Proton and Revive) |  |
-| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 4 |
+| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 5 |
 | [SteamVR overlay app (Frame)](#pcvr-vr_overlay) | `pcvr.vr_overlay` | PC VR (Proton and Revive) |  |
-| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 5 |
+| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 6 |
 
 ## <a id="group-overport"></a>Patches from OVRPort
 
@@ -471,7 +471,7 @@ Stops some Unreal games from closing themselves right after starting.
 - `patch_remove_unreal_force_quit`
 - **Changes:** Changes the APK (during the OVRPort conversion).
 - **Offered (off):** Built as the alternate APK for Unreal games (use it if the game quits itself).
-- **Catalog games (56):** Amid Evil, Asgard's Wrath 2, BARTENDER VR SIMULATOR, Breathedge VR, Carve Snowboarding, Creed, Dance Central, Darksword and 48 more.
+- **Catalog games (63):** Amid Evil, Asgard's Wrath 2, BARTENDER VR SIMULATOR, Breathedge VR, BrushHammer Miniature Painter, Bulletstorm VR, Carve Snowboarding, Creed and 55 more.
 - **Suggested by launch-test signatures:**
   - `force-quit` (error): The game quit itself right after starting.
 - **Source:** [patches/overport.py](../src/frameport/patches/overport.py)
@@ -581,7 +581,7 @@ Lets the game find extra content it keeps next to its data (for example Star War
 - `frame.asset_files`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** The game asks Meta's platform for asset files and its data has … content file(s) (*.pak) that OVRPort's loader doesn't report.
-- **Catalog games (3):** Attack on Titan VR: Unbreakable, Pinball FX VR, Star Wars: Tales from the Galaxy's Edge.
+- **Catalog games (4):** Attack on Titan VR: Unbreakable, Pinball FX VR, Star Wars: Beyond Victory, Star Wars: Tales from the Galaxy's Edge.
 - **Source:** [patches/frame/langpack.py](../src/frameport/patches/frame/langpack.py)
 
 > Some games keep content in separate files next to their OBB (for example Star Wars: Tales from the Galaxy's Edge: its seasons and sound banks) and ask Meta's platform for them as asset files. OVRPort's platform loader doesn't know them, so the game waits for content that never arrives (black screen after loading). Lists the content files shipped with the game's data (*.pak) as installed and answers their download request at once with the file's path; nothing is copied or downloaded. Shares the language-pack library.
@@ -620,7 +620,7 @@ Stops bHaptics from asking for a Bluetooth permission the Frame doesn't have (th
 - `frame.bhaptics_permission` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** bHaptics asks for an Android 12 Bluetooth permission at start; the permission screen interrupts the game on the Frame.
-- **Catalog games (18):** &lt;RUNNER&gt;, Crisis Brigade 2 reloaded, Crisis Brigade 2 reloaded (App Lab), Crisis VRigade, Darksword, Deisim, Epic Roller Coasters, Eternal Starlight and 10 more.
+- **Catalog games (19):** &lt;RUNNER&gt;, Cactus Cowboy 3, Crisis Brigade 2 reloaded, Crisis Brigade 2 reloaded (App Lab), Crisis VRigade, Darksword, Deisim, Epic Roller Coasters and 11 more.
 - **Suggested by launch-test signatures:**
   - `bhaptics-permission-prompt` (error): The game asked for Android 12's Bluetooth permission (bHaptics' vest SDK, for example Yupitergrad).
 - **Source:** [patches/frame/bhaptics_permission.py](../src/frameport/patches/frame/bhaptics_permission.py)
@@ -727,7 +727,7 @@ Lets games with Google Play services code start on the Frame (they'd crash at st
 - `frame.gms_platform_version` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Google Play services' Android 12 checks were built in as 'always true'; on Lepton (Android 11) the game would crash at start.
-- **Catalog games (5):** DeoVR Hyper, Solero, Table Troopers, Trombone Champ: Unflattened!, UnLoop.
+- **Catalog games (9):** BrushHammer Miniature Painter, DeoVR, DeoVR Hyper, Duck Season Quest, Solero, Star Wars: Beyond Victory, Table Troopers, Trombone Champ: Unflattened! and 1 more.
 - **Suggested by launch-test signatures:**
   - `gms-android12-call` (fatal): Google Play services' code in the game called an Android 12 method (the game was built for Android 12 and newer, so its version checks were built in as "always true") and Lepton runs Android 11; the game crashes on its GoogleApiHandler thread at start (for example Titan Isles).
 - **Source:** [patches/frame/gms_platform_version.py](../src/frameport/patches/frame/gms_platform_version.py)
@@ -755,6 +755,7 @@ Lets games built with Meta's newer platform SDK get past their start (they'd wai
 - `frame.horizon_platform_stub`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** The game uses Meta's Horizon Platform SDK, whose start needs a Horizon OS component the Frame doesn't have; without a stand-in it waits forever.
+- **Catalog games (1):** DeoVR.
 - **Suggested by launch-test signatures:**
   - `horizon-platform-core-missing` (error): The game uses Meta's newer Horizon Platform SDK, which reaches Meta's services (sign-in, licence check, user) through a Horizon OS system component (hzplatformclientcore) instead of the platform library OVRPort replaces.
 - **Source:** [patches/frame/horizon_platform_stub.py](../src/frameport/patches/frame/horizon_platform_stub.py)
@@ -768,7 +769,7 @@ Plays the game's videos on the Frame's video hardware, so 4K and 8K video runs s
 - `frame.hw_video_decode` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested (on):** The game plays video through Android's decoders (MediaCodec, ExoPlayer or VLC): decode it on the Frame's hardware.
-- **Catalog games (59):** 4XVR Video Player, &lt;RUNNER&gt;, AimAssault, AJAX ALL POWERFUL, Amid Evil, AugmentedEmpire, Batman: Arkham Shadow, Battlemarked and 51 more.
+- **Catalog games (72):** 4XVR Video Player, &lt;RUNNER&gt;, AimAssault, AJAX ALL POWERFUL, Amid Evil, AugmentedEmpire, BadmintonTrainingSim, Batman: Arkham Shadow and 64 more.
 - **Source:** [patches/frame/hw_video_decode.py](../src/frameport/patches/frame/hw_video_decode.py)
 
 > Decodes the game's videos on the Frame's hardware video decoder instead of Android's software decoders, which stutter or fall behind with 4K/8K video (for example video players, Batman: Arkham Shadow's cutscenes). Adds FramePort's codec plugin (OMX.frameport.avc/hevc/vp9.decoder) to this game's container only; the APK isn't changed. When the hardware is busy (for example Steam's own hardware video decoding is on) the video is decoded in software as before.
@@ -894,7 +895,7 @@ Declares Meta's permissions some mixed-reality games ask for, so they don't stop
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Mixed-reality game that needs the room model: its 'use spatial data' permission must be granted (for example Demeter).
 - **Suggested (on):** Uses Meta's room or anchor APIs: their permissions must be granted, or the game never asks for the room (for example NOPE's MR mode).
-- **Catalog games (19):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, BattleTalent, Demeter, DeoVR Hyper, Home Sports and 11 more.
+- **Catalog games (26):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, BattleTalent, BrushHammer Miniature Painter, Contour, Demeter and 18 more.
 - **Source:** [patches/frame/manifest_fixes.py](../src/frameport/patches/frame/manifest_fixes.py)
 
 > Declares com.oculus.permission.* / horizonos.permission.* that the app uses, so Android grants them at install (for example the 'use spatial data' permission of mixed-reality games like Demeter).
@@ -921,7 +922,7 @@ Stops strict debugging checks that make some games quit.
 - **Suggested (on):** Unreal Engine ….…: older UE4 makes JNI calls CheckJNI rejects (for example Time Stall aborted on GetStringUTFChars(NULL)).
 - **Suggested (on):** Unreal build of Meta XR Audio: its telemetry lookup leaves a pending JNI exception that CheckJNI turns into an abort (for example NOPE Challenge).
 - **Offered (off):** Enable if the game aborts with 'JNI DETECTED ERROR' (CheckJNI).
-- **Catalog games (3):** ExploreVR, NOPE CHALLENGE, Time Stall.
+- **Catalog games (4):** BrushHammer Miniature Painter, ExploreVR, NOPE CHALLENGE, Time Stall.
 - **Suggested by launch-test signatures:**
   - `checkjni-abort` (fatal): Android's debug checks stopped the game.
 - **Source:** [patches/frame/manifest_fixes.py](../src/frameport/patches/frame/manifest_fixes.py)
@@ -951,7 +952,7 @@ Provides stand-ins for Quest system calls some games make at start.
 - **Suggested (on):** The Unreal build of Meta XR Audio looks up com.oculus.os.AnalyticsEvent and aborts without it (for example NOPE Challenge).
 - **Suggested (on):** Several Meta SDK libraries look up com.oculus.os.AnalyticsEvent (…); games like this abort without the stub (for example Nano).
 - **Offered (off):** … references com.oculus.os.AnalyticsEvent; usually harmless (for example Batman: Arkham Shadow and LEGO Bricktales run without it). Enable if the game aborts with ClassNotFoundException.
-- **Catalog games (22):** AgeOfJoy, Alex, AllInOneSports, Arcane Horizon, Caves, Deep Cuts, Does it Stack?, Drums Rock and 14 more.
+- **Catalog games (27):** AgeOfJoy, Alex, AllInOneSports, Arcane Horizon, BrushHammer Miniature Painter, Caves, Contour, Deep Cuts and 19 more.
 - **Suggested by launch-test signatures:**
   - `oculus-os-class` (fatal): The game looks up a Quest-only system class and aborts.
 - **Source:** [patches/frame/telemetry.py](../src/frameport/patches/frame/telemetry.py)
@@ -1081,7 +1082,7 @@ Stops games with Photon Voice chat from crashing on the Frame when voice chat st
 - `frame.photon_voice_audio_route` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Photon Voice calls Android 12 audio methods, which Lepton (Android 11) lacks, and crashes when voice chat starts.
-- **Catalog games (8):** Aqua Glide, Crefty VR, Crisis Brigade 2 reloaded, Crisis Brigade 2 reloaded (App Lab), Deisim, Just Dance VR, Table Troopers, UNDERDOGS.
+- **Catalog games (11):** Aqua Glide, BadmintonTrainingSim, Crefty VR, Crisis Brigade 2 reloaded, Crisis Brigade 2 reloaded (App Lab), Deisim, FlyVRX - Fighter Jet, Just Dance VR and 3 more.
 - **Suggested by launch-test signatures:**
   - `photon-voice-api31` (fatal): The game's Photon Voice microphone plugin calls Android 12 audio-routing methods (AudioManager communication devices) without checking the Android version; Lepton runs Android 11, so the app crashes when voice chat starts (for example Table Troopers at the tutorial).
 - **Source:** [patches/frame/photon_voice_audio_route.py](../src/frameport/patches/frame/photon_voice_audio_route.py)
@@ -1109,7 +1110,7 @@ Lets SDL and LÖVE games start on the Frame (they'd crash looking for a clipboar
 - `frame.sdl_clipboard` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** SDL app: it crashes at start in Lepton, which has no clipboard service.
-- **Catalog games (9):** Crisis Zone VR, GoldenEye VR, Majora's Mask VR, PrimedGun v2, Simpsons Hit and Run VR, Time Crisis II VR (Test), Time Crisis VR (Experimental), WiiCompiled VR and 1 more.
+- **Catalog games (11):** Crisis Zone VR, GoldenEye VR, GT4 Revisited, Majora's Mask VR, PrimedGun Echoes, PrimedGun v2, Simpsons Hit and Run VR, Time Crisis II VR (Test) and 3 more.
 - **Suggested by launch-test signatures:**
   - `sdl-no-clipboard` (fatal): The app crashed at start because the Frame's Android has no clipboard.
 - **Source:** [patches/frame/sdl_clipboard.py](../src/frameport/patches/frame/sdl_clipboard.py)
@@ -1137,7 +1138,7 @@ Keeps saves readable in games that lock or file them under the device id (for ex
 - `frame.stable_android_id` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unity game: Unity's device id comes from Android's app-specific id, which Lepton makes up anew at every start; saves or logins tied to it break.
-- **Catalog games (5):** C-Smash VRS, Fitness Fables, Home Sports, Hot Dogs, Horseshoes & Hand Grenades 2, Merlin's Chess.
+- **Catalog games (22):** BadmintonTrainingSim, Besiege VR, BrushHammer Miniature Painter, C-Smash VRS, Carly and the Reaperman, Contour, Cosmonious High, DeoVR and 14 more.
 - **Suggested by launch-test signatures:**
   - `save-decrypt-device-id` (error): The game can't decrypt its own saved data.
 - **Source:** [patches/frame/stable_android_id.py](../src/frameport/patches/frame/stable_android_id.py)
@@ -1164,6 +1165,7 @@ Makes an embedded OpenXR loader use FrameBridge and your game settings.
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** The embedded Khronos OpenXR loader bypasses FrameBridge.
 - **Requires:** [`frame.adapter`](#frame-adapter)
+- **Catalog games (1):** PrimedGun Echoes.
 - **Suggested by launch-test signatures:**
   - `static-openxr-loader-bypass` (warning): A Khronos loader loaded the system runtime without FrameBridge.
 - **Source:** [patches/frame/static_openxr_loader.py](../src/frameport/patches/frame/static_openxr_loader.py)
@@ -1217,7 +1219,7 @@ Stops a gray or frozen screen in Unity games that turn on anti-aliasing while ru
 - `frame.unity_gl_shim`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unity GLES game that may switch to MSAA at runtime: hide multisampled render-to-texture, which crashes the Frame's GL driver (for example The Room VR).
-- **Catalog games (35):** 10 Seconds, &lt;RUNNER&gt;, AJAX ALL POWERFUL, Aqua Glide, Audica, BattleSisters, Beat Saber, C-Smash VRS and 27 more.
+- **Catalog games (39):** 10 Seconds, &lt;RUNNER&gt;, AJAX ALL POWERFUL, Aqua Glide, Audica, BattleSisters, Beat Saber, C-Smash VRS and 31 more.
 - **Suggested by launch-test signatures:**
   - `unreal-msrtt-crash` (fatal): The game's graphics crashed a few seconds after start.
 - **Source:** [patches/frame/vrapi_bridge.py](../src/frameport/patches/frame/vrapi_bridge.py)
@@ -1231,7 +1233,7 @@ Stops the microphone of Unity games cutting in and out for other players (voice 
 - `frame.unity_mic_ring` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unity game that records the microphone: FMOD's 4-buffer recording ring loses most of the voice on the Frame (voice chat cuts in and out, for example Bigscreen).
-- **Catalog games (2):** Home Sports, Merlin's Chess.
+- **Catalog games (9):** BadmintonTrainingSim, Cosmonious High, DeoVR, Duck Season Quest, FlyVRX - Fighter Jet, Home Sports, Merlin's Chess, SHARKS and 1 more.
 - **Suggested by launch-test signatures:**
   - `mic-fast-capture-denied` (info): The game records the microphone and Android gave it the normal capture path, which delivers the voice in bursts of about 40 ms.
 - **Source:** [patches/frame/unity_mic_ring.py](../src/frameport/patches/frame/unity_mic_ring.py)
@@ -1245,7 +1247,7 @@ Draws each eye separately. Try it when one eye shows a gray or broken picture.
 - `frame.unity_multipass` · revision 2
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
-- **Catalog games (3):** &lt;RUNNER&gt;, BattleTalent, I Am Cat.
+- **Catalog games (4):** &lt;RUNNER&gt;, BattleTalent, Cactus Cowboy 3, I Am Cat.
 - **Source:** [patches/frame/unity_runtime.py](../src/frameport/patches/frame/unity_runtime.py)
 
 > Oculus XR Plugin games render both eyes in one pass (multiview) on Android. If one eye shows only effects or gray (for example I Am Cat), rendering each eye in its own pass can fix it, at some GPU cost. Rewrites OculusSettings.GetStereoRenderingMode and its inlined read in OculusLoader.Initialize -&gt; MultiPass in libil2cpp.so (found with Cpp2IL). Try it when one eye is wrong.
@@ -1258,7 +1260,7 @@ Turns off a smoothing setting that crashes some older Unity games on the Frame.
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Legacy VrApi Unity game on GLES with MSAA (… quality levels): multisampled render-to-texture hangs the Frame's GL driver (for example Sniper Elite VR).
 - **Offered (off):** GLES Unity game with MSAA on (… quality levels); enable if it hangs the GPU ('zink: DEVICE LOST').
-- **Catalog games (11):** Audica, BattleSisters, Eye of the Temple, I Expect You To Die 2, IEYTD3, Jurassic World Aftermath Collection, KillerFrequency, Mini Motor Racing X and 3 more.
+- **Catalog games (12):** Audica, BattleSisters, Carly and the Reaperman, Eye of the Temple, I Expect You To Die 2, IEYTD3, Jurassic World Aftermath Collection, KillerFrequency and 4 more.
 - **Suggested by launch-test signatures:**
   - `zink-device-lost` (fatal): The GPU hung, so the game froze or closed.
 - **Source:** [patches/frame/unity_no_msaa.py](../src/frameport/patches/frame/unity_no_msaa.py)
@@ -1286,7 +1288,7 @@ Lets older Unity games start VR without Meta's system apps (they'd stay on a 2D 
 - `frame.unity_oculus_check` · revision 5
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unity with built-in Oculus support: it checks for Meta's system apps before starting VR, else it runs as a 2D app (for example Accounting+, BattleSisters).
-- **Catalog games (16):** Accounting+, AJAX ALL POWERFUL, Audica, BattleSisters, Cosmodread, End Space, Eye of the Temple, I Expect You To Die 2 and 8 more.
+- **Catalog games (18):** Accounting+, AJAX ALL POWERFUL, Audica, BattleSisters, Carly and the Reaperman, Cosmodread, End Space, Eye of the Temple and 10 more.
 - **Suggested by launch-test signatures:**
   - `unity-vr-device-none` (fatal): Unity didn't start VR, so the game runs as a hidden 2D app.
 - **Source:** [patches/frame/unity_oculus_check.py](../src/frameport/patches/frame/unity_oculus_check.py)
@@ -1300,7 +1302,7 @@ Keeps a smoothing setting off that the game turns on itself and that can freeze 
 - `frame.unity_runtime_msaa_off` · revision 2
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** GLES Unity game whose OVRManager turns 4x MSAA on at runtime: multisampled render-to-texture can hang the Frame's GPU.
-- **Catalog games (41):** 10 Seconds, &lt;RUNNER&gt;, AJAX ALL POWERFUL, Aqua Glide, Audica, BattleSisters, BattleTalent, Beat Saber and 33 more.
+- **Catalog games (45):** 10 Seconds, &lt;RUNNER&gt;, AJAX ALL POWERFUL, Aqua Glide, Audica, BattleSisters, BattleTalent, Beat Saber and 37 more.
 - **Suggested by launch-test signatures:**
   - `unity-render-crash` (fatal): The game's graphics crashed, so the picture freezes or stays gray.
   - `unity-runtime-msaa` (info): The game turns MSAA on at runtime, which can hang the Frame's GPU.
@@ -1328,7 +1330,7 @@ Lets you type into this app's text fields on the Frame (they'd close at once).
 - `frame.unity_text_input` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unity app with text fields (…): they close at once on the Frame because it has no system keyboard.
-- **Catalog games (165):** 10 Seconds, &lt;RUNNER&gt;, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports, Among Giants and 157 more.
+- **Catalog games (184):** 10 Seconds, &lt;RUNNER&gt;, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports, Among Giants and 176 more.
 - **Source:** [patches/frame/unity_text_input.py](../src/frameport/patches/frame/unity_text_input.py)
 
 > Unity's TMP_InputField / InputField wait for Android's on-screen keyboard and close themselves a frame later when there is none (Lepton has no on-screen keyboard; Meta's system keyboard does this on a Quest), so a selected text field only flashes a caret. Rewrites TouchScreenKeyboardShouldBeUsed -&gt; false and isKeyboardUsingEvents (TMP) / InPlaceEditing (uGUI) -&gt; true in libil2cpp.so, found per game with Cpp2IL (downloaded on first use), so fields stay selected and take key presses: Steam's keyboard (with "Show the app window") or Type on Frame from the PC.
@@ -1395,7 +1397,7 @@ Lets the game load: it reserves more memory at start than the Frame grants in on
 - `frame.unreal_noreserve` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unreal's Binned3 allocator reserves more memory at start than the Frame's kernel allows in one piece; without this the game crashes while it loads.
-- **Catalog games (5):** Amid Evil, STRIDE, Sushi Ben, Trover, Zero Caliber 2.
+- **Catalog games (11):** Amid Evil, BrushHammer Miniature Painter, Bulletstorm VR, Five Nights at Freddy's: Help Wanted, Lies Beneath, Out of Scale, Red Matter, STRIDE and 3 more.
 - **Suggested by launch-test signatures:**
   - `unreal-reserve-refused` (fatal): The game crashed while Unreal was still loading, before its first frame.
 - **Source:** [patches/frame/unreal_noreserve.py](../src/frameport/patches/frame/unreal_noreserve.py)
@@ -1409,7 +1411,7 @@ Lets older Unreal games start VR on the Frame (for example Star Wars Pinball VR)
 - `frame.unreal_ovrp_entrypoints`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unreal looks up OVRPlugin function(s) OVRPort's OVRPlugin lacks: ……. Without them Unreal starts no VR.
-- **Catalog games (8):** Darksword, Ghostbusters: Rise of the Ghost Lord, Orcs Must Die: By The Blade, Pinball FX VR, Puzzling Places, Solero, Star Wars Pinball VR, UnLoop.
+- **Catalog games (10):** BrushHammer Miniature Painter, Darksword, Ghostbusters: Rise of the Ghost Lord, Orcs Must Die: By The Blade, Pinball FX VR, Puzzling Places, Solero, Star Wars Pinball VR and 2 more.
 - **Source:** [patches/frame/unreal_ovrp.py](../src/frameport/patches/frame/unreal_ovrp.py)
 
 > Unreal's Oculus module looks up every OVRPlugin function it was built against and starts no VR when one is missing; OVRPort's OpenXR OVRPlugin lacks some old ones (for example ovrp_GetPTWNear, which Unreal 4.25 builds like Star Wars Pinball VR look up). The game then never starts an OpenXR session and crashes a few seconds in. Adds a generated library to libOVRPlugin.so with a stand-in for each missing function that reports failure (ovrpFailure), so Unreal's Oculus support starts. The functions OVRPort has are untouched.
@@ -1445,7 +1447,7 @@ Starts Unreal games without re-checking their data file (they'd seem to hang on 
 - `frame.unreal_skip_obb_check` · also for 2D apps
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** Unreal checks the OBB's contents before starting (bVerifyOBBOnStartUp); on the Frame a failed or slow check can't be seen and the game seems to hang.
-- **Catalog games (16):** Amid Evil, Dance Central, Darksword, Kill It With Fire VR, Lost Recipes, MacacoVR, Maestro, Pinball FX VR and 8 more.
+- **Catalog games (19):** Amid Evil, BrushHammer Miniature Painter, Bulletstorm VR, Dance Central, Darksword, Kill It With Fire VR, Lost Recipes, MacacoVR and 11 more.
 - **Suggested by launch-test signatures:**
   - `unreal-obb-check-stuck` (fatal): The game stays on Unreal's OBB check screen (DownloaderActivity), which the Frame doesn't show, and never starts VR (for example Contractors, GitHub #159).
 - **Source:** [patches/frame/unreal_obb_check.py](../src/frameport/patches/frame/unreal_obb_check.py)
@@ -1487,7 +1489,7 @@ Makes the hands' thumbs follow what your thumb touches (they always pointed up: 
 - `frame.unreal_thumb_touch`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
-- **Catalog games (9):** Phantom: Covert Ops, Robo Recall, Star Wars: Tales from the Galaxy's Edge, The Wizards, Time Stall, Trover, Vader Immortal: Episode I, Vader Immortal: Episode II and 1 more.
+- **Catalog games (11):** Five Nights at Freddy's: Help Wanted, Lies Beneath, Phantom: Covert Ops, Robo Recall, Star Wars: Tales from the Galaxy's Edge, The Wizards, Time Stall, Trover and 3 more.
 - **Source:** [patches/frame/unreal_thumb_touch.py](../src/frameport/patches/frame/unreal_thumb_touch.py)
 
 > Unreal 4's Oculus input sets the ThumbUp axis (games animate the hand's thumb with it) from Meta's near-touch sensing, which the Frame never reports: the thumb always points up. Uses the touches instead (left X/Y/stick/thumb rest, right A/B/stick/thumb rest). Changes three instructions in OculusInput::SendControllerEvents, only where the code matches exactly (UE4 Oculus games of one engine generation, for example Vader Immortal, Robo Recall). Found by Klownicle (GitHub #49).
@@ -1660,6 +1662,7 @@ For games that show your room on their objects and darkness where your room shou
 - **Options:**
   - Value: int, default `1`.
   - Game settings → Mixed reality → "Fix inside-out mixed reality" (advanced); shown while `adapter.passthrough_emul` is on.
+- **Catalog games (1):** BrushHammer Miniature Painter.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > With emulated passthrough, honours the eye layer's XR_FB_composition_layer_alpha_blend, which the Frame's runtime ignores: Unreal games keep inverted alpha and ask for inverse blending, so the room showed where the game drew and black where it should show the room (for example Star Wars: Beyond Victory). The alpha is inverted in the game's image before it is composited (Vulkan).
@@ -1689,7 +1692,7 @@ For games that show the headset's own controllers. Takes effect after a reinstal
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Controllers → "Show Steam Frame controllers".
-- **Catalog games (12):** C-Smash VRS, Hitstream, Merlin's Chess, Movie Deck for Plex, Neko Atsume Purrfect, Ocean Rift, Real VR Fishing, Sketchar Meta and 4 more.
+- **Catalog games (14):** C-Smash VRS, Hitstream, KAMITSUBAKI CITY VIRTUAL REALITY, Merlin's Chess, Movie Deck for Plex, Neko Atsume Purrfect, Neko Atsume Purrfect (MR), Ocean Rift and 6 more.
 - **Suggested by launch-test signatures:**
   - `render-model-requested` (info): The game shows Quest controllers (or none) because the Frame doesn't provide controller models.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -1748,7 +1751,7 @@ Video players' virtual theaters and 360° videos would otherwise stay black.
 - **Options:**
   - Value: int, default `0`.
   - Game settings → 360° pictures and video → "Show 360° backgrounds and videos".
-- **Catalog games (11):** 4XVR Video Player, EndoparasiticVR, Into The Radius 2, Orcs Must Die: By The Blade, Pinball FX VR, Puzzling Places, Riven, Solero and 3 more.
+- **Catalog games (12):** 4XVR Video Player, BrushHammer Miniature Painter, EndoparasiticVR, Into The Radius 2, Orcs Must Die: By The Blade, Pinball FX VR, Puzzling Places, Riven and 4 more.
 - **Suggested by launch-test signatures:**
   - `equirect-layers-dropped` (warning): The game's 360° pictures (for example a video player's theater or 360° videos) are missing because the Frame's runtime can't show equirect layers.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -1926,7 +1929,7 @@ Stops dynamic resolution from lowering the picture (for example Rogue Piñatas) 
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Picture → "Keep full resolution (no dynamic resolution)" (advanced).
-- **Catalog games (4):** Batman: Arkham Shadow, C-Smash VRS, Hot Dogs, Horseshoes & Hand Grenades 2, Zero Caliber 2.
+- **Catalog games (6):** Batman: Arkham Shadow, BrushHammer Miniature Painter, C-Smash VRS, Hot Dogs, Horseshoes & Hand Grenades 2, Star Wars: Beyond Victory, Zero Caliber 2.
 - **Suggested by launch-test signatures:**
   - `dynamic-resolution-foveation` (info): The game submits an offset projection viewport.
   - `dynamic-resolution-shrink` (info): The game lowers its own render resolution while it runs (dynamic resolution), inside an unchanged eye buffer, so the picture can turn soft or grainy whatever the resolution scale is.
@@ -2151,7 +2154,7 @@ For games that freeze the Frame when a controller vibrates (for example Lucky's 
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Controllers → "Fix freezes when controllers vibrate" (advanced).
-- **Catalog games (155):** 10 Seconds, &lt;RUNNER&gt;, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, Amid Evil, Among Giants and 147 more.
+- **Catalog games (180):** 10 Seconds, &lt;RUNNER&gt;, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, Amid Evil, Among Giants and 172 more.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Routes OVRPlugin through FramePort's extension shim, which turns Meta's amplitude-envelope vibrations into plain ones: OVRPort's loader reads their nanosecond duration as seconds and allocates gigabytes, freezing the Frame when the game vibrates a controller (for example Lucky's Tale's save slots, GitHub #9). Needs a rebuild.
@@ -2197,7 +2200,7 @@ For games whose picture flickers or smears (for example Into The Radius 2).
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Troubleshooting → "Turn off space warp" (advanced).
-- **Catalog games (5):** Into The Radius 2, Lawn Mowing Simulator VR, Metro Awakening, Pinball FX VR, The Boys VR.
+- **Catalog games (6):** Into The Radius 2, Lawn Mowing Simulator VR, Metro Awakening, Pinball FX VR, The Boys VR, Ultimate Custom Night VR.
 - **Suggested by launch-test signatures:**
   - `space-warp-used` (info): The game uses Meta's space warp (it renders half of its frames plus motion vectors, and the runtime makes up the rest).
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -2300,7 +2303,7 @@ Shows the Frame's cameras where the game expects passthrough.
 - **Options:**
   - Value: int, default `1`.
   - Game settings → Mixed reality → "See your room".
-- **Catalog games (2):** Laser Dance, Punch Fit.
+- **Catalog games (3):** BrushHammer Miniature Painter, Laser Dance, Punch Fit.
 - **Suggested by launch-test signatures:**
   - `passthrough-missing` (error): The game needs Meta passthrough (the camera view), which the Frame lacks; the adapter emulates it.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -2363,7 +2366,7 @@ For games whose hands trail the controllers when you move them (for example Batt
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Controllers → "Fix hands lagging behind controllers" (advanced).
-- **Catalog games (19):** AJAX ALL POWERFUL, Battlemarked, BattleSisters, Beat Saber, Dance Central, Dungeons of Eternity, Mini Motor Racing X, OrbusVR and 11 more.
+- **Catalog games (22):** AJAX ALL POWERFUL, Battlemarked, BattleSisters, Beat Saber, Carly and the Reaperman, Dance Central, Dungeons of Eternity, Five Nights at Freddy's: Help Wanted and 14 more.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Poses a game asks for at a CLOCK_MONOTONIC time, or more than 0.5 s before the frame's display time, are located at the same moment in the runtime's time (or now). Meta's OVRPlugin passes the monotonic clock on as the OpenXR time, which on the Frame runs seconds behind the runtime's clock, so its "now" poses (Unity's physics step, controller poses) came from the past: hands trailing the controllers (for example BattleSisters, Sniper Elite VR).
@@ -2436,7 +2439,7 @@ How often the picture updates. Higher is smoother if the game can keep up.
 - **Options:**
   - Value: float, default `0.0`.
   - Game settings → Picture → "Refresh rate": Game's choice (`0`), 72 Hz (`72`), 80 Hz (`80`), 90 Hz (`90`), 96 Hz (`96`), 108 Hz (`108`), 120 Hz (`120`), 144 Hz (`144`).
-- **Catalog games (8):** Astro VR Host, Does it Stack?, Invasion, Majora's Mask VR, Port0r: Time Crisis VR, Simpsons Hit and Run VR, STRIDE, Vacation Simulator.
+- **Catalog games (10):** Astro VR Host, Besiege VR, Bulletstorm VR, Does it Stack?, Invasion, Majora's Mask VR, Port0r: Time Crisis VR, Simpsons Hit and Run VR and 2 more.
 - **Suggested by launch-test signatures:**
   - `refresh-rate-refused` (error): The game asked for a refresh rate the Frame's runtime refuses and may quit on that error.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
@@ -2481,7 +2484,7 @@ Changes the game's render resolution. Higher is sharper but slower; 1.0× is the
 - **Options:**
   - Value: float, default `1.0` (always written).
   - Game settings → Picture → "Render resolution (supersampling)": slider 0.5–2 in steps of 0.1.
-- **Catalog games (20):** 4XVR Video Player, Barbaria, BlazeRush, CrazyTaxiVR, cubism, Darksword, Drums Rock, FGO VR and 12 more.
+- **Catalog games (23):** 4XVR Video Player, Barbaria, Besiege VR, BlazeRush, BrushHammer Miniature Painter, CrazyTaxiVR, cubism, Darksword and 15 more.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Multiplies the recommended eye-buffer width and height (0.5–2.0). 1.5 ≈ 2.25× pixels.
@@ -2510,7 +2513,7 @@ Scene games get your saved room. Without one, they get a simple room from the pl
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Mixed reality → "Use room layout".
-- **Catalog games (28):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, AugmentedEmpire, Battlemarked, BattleTalent, cubism and 20 more.
+- **Catalog games (34):** Alex, Arcade Paradise VR, Arcane Horizon, Arkio, AugmentedEmpire, Battlemarked, BattleTalent, BrushHammer Miniature Painter and 26 more.
 - **Suggested by launch-test signatures:**
   - `mr-discovery-unsupported` (warning): The game cannot discover a Meta room.
   - `scene-missing` (warning): The game wants Meta's room data (scene API), which the Frame lacks.
@@ -2907,7 +2910,7 @@ Stops games from hanging at their logo because they wait for a new frame without
 - **Options:**
   - Value: int, default `1`.
   - Game settings → Troubleshooting → "Unstick games at their logo" (advanced).
-- **Catalog games (2):** Maestro, TetrisEffect.
+- **Catalog games (3):** Maestro, Red Matter, TetrisEffect.
 - **Suggested by launch-test signatures:**
   - `wait-balance-end-off-thread` (fatal): The game crashed when one of its frames came late (a loading hitch), because "Unstick games at their logo" (FramePort 1.4.1) ended that frame from the wrong thread.
   - `wait-frame-stale` (fatal): The game stops at its logo without ever showing frames.
@@ -3132,7 +3135,7 @@ Lets typing reach this app from Steam's on-screen keyboard or your PC's keyboard
 - **Suggested (on):** The app opens a flat launcher that starts its VR part (…): Lepton runs VR apps headless, so the launcher is only seen in a shown Android window.
 - **Suggested (on):** Hybrid app (oculus.software.vr.app.hybrid): it starts as a 2D panel, which is only seen in a shown Android window.
 - **Suggested (on):** App with text fields: key presses only reach a shown Android window.
-- **Catalog games (165):** 10 Seconds, &lt;RUNNER&gt;, AFFECTED: The Manor, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports and 157 more.
+- **Catalog games (186):** 10 Seconds, &lt;RUNNER&gt;, AFFECTED: The Manor, AgeOfJoy, AimAssault, AJAX ALL POWERFUL, Alex, AllInOneSports and 178 more.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
 > Lepton runs VR apps headless: their Android window is never shown, so it never gets keyboard focus and no key press (Steam's on-screen keyboard, a USB/Bluetooth keyboard, Type on Frame) reaches the app's text fields. With Lepton's lepton-show-flatscreen marker the window is shown (behind the VR view, which keeps working) and Steam's keyboard opens for a selected text field. Steam lists the shown window as "Gamescope" (the Frame's compositor). While the game runs, FramePort turns off SteamVR's automatic theater mode for game windows: it put the Android window in front of the player with the controllers as a mouse pointer, and the game got no controller input. The window stays a page of the game in the dashboard. Pairs with "Make Unity text fields work without a system keyboard". Apps that open a flat launcher before their VR part (for example Xelee or WiiCompiled, whose launchers pick the game) need the window too: headless, the launcher is never seen and the VR part never starts. For those, theater mode stays on, so the launcher is in front of you; once the VR part runs, close the dashboard with the controller's button if it opened on the window.
@@ -3290,7 +3293,7 @@ Picks a refresh rate and motion smoothing that suit the game on this PC.
 - **Options:**
   - `refresh`: float, default `0.0`, 0–144 — refresh rate in Hz (0 = automatic)
   - `smoothing`: str, default `auto` — motion smoothing: auto, on, off, always or global
-- **Catalog games (4):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (5):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR).
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > Before each Play on this PC, FramePort reads SteamVR's record of the game's last session (frames dropped; frame times from fpsVR if installed). If it dropped frames, it lowers the game's refresh rate to one whose frame budget fits (for example 96 → 90 Hz) and turns motion smoothing on, through SteamVR's per-application settings; each later session can step down again. Set a refresh rate or smoothing mode here to choose yourself. Ignored on the Frame.
@@ -3314,7 +3317,7 @@ Lets games written for newer OpenXR versions run on the Frame.
 - `pcvr.xr_timefix`
 - **Changes:** Applied when the PC VR game is installed or started; no rebuild.
 - **Suggested (on):** The Frame's OpenXR runtime rejects Proton's OpenXR 1.1 request without it.
-- **Catalog games (5):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR).
 - **Suggested by launch-test signatures:**
   - `openxr-api-version` (fatal): The game got no VR, so it runs as a flat window or Revive fails.
   - `openxr-missing-ext` (fatal): The VR runtime lacks a feature Revive needs (XR_KHR_D3D11_enable or win32 time conversion).

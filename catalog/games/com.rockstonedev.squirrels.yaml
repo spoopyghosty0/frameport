@@ -1,0 +1,20 @@
+package: com.rockstonedev.squirrels
+title: RaceForNuts
+status: works
+notes: 'Flat Android game without controller support: the controllers drive it as a pointer, so some controls are
+  awkward.'
+tested_version: 0.0.5
+engine: Other
+xr: '?'
+device:
+- device.text_input_window
+as_is: true
+verified:
+  date: '2026-11-13'
+  known_good_sha256: c8d3a4d9d25ff6287fa5f0b495abd2e1a078544dbab87848f17493351d5dc56d
+  app: 1.4.2.dev753
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 635
+source_hint: RaceForNuts

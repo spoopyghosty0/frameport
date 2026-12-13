@@ -1,0 +1,22 @@
+package: com.MyronSoftware.UnderworldOverseer
+title: Underworld Overseer
+status: works
+tested_version: '1.306'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-21'
+  known_good_sha256: 133898a2c1a73f47c76c1a5be265239a22c8c174261093fd604fe038f8f128e0
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 680
+source_hint: Underworld Overseer

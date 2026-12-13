@@ -1,0 +1,28 @@
+package: com.deovr.gearvr
+title: DeoVR
+status: works
+tested_version: 15.10.3947
+engine: Unity
+xr: OpenXR
+frame:
+- frame.meta_permissions
+- frame.gms_platform_version
+- frame.horizon_platform_stub
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+- frame.hw_video_decode
+- frame.oculusos
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-28'
+  known_good_sha256: eca81a47477909defb32f58beb847a4a1e16c4f799a3bf0960bbe8b249fb9dc5
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261125.6132624'
+  agent: 129
+  issue: 703
+source_hint: com.deovr.gearvr

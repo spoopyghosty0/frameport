@@ -1,0 +1,23 @@
+package: com.carxtech.rally
+title: CarX Rally
+status: works
+notes: Played the first 3 races without issues.
+tested_version: '18511'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.unity_text_input
+- frame.hw_video_decode
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-13'
+  known_good_sha256: cb89fcb5f9283839f9598bf6987c38e9ca9b673fdb6c6e773022365b0a2daa0d
+  app: 1.4.0
+  overport_cli: 1.2.5
+  frame_build: '20261113.6134720'
+  agent: 125
+  issue: 646
+source_hint: CarX Rally VR

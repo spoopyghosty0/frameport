@@ -1,0 +1,22 @@
+package: com.aiden.duckseason.quest
+title: Duck Season Quest
+status: works
+tested_version: 0.1.37
+engine: Unity
+xr: OpenXR
+frame:
+- frame.gms_platform_version
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+device:
+- device.text_input_window
+verified:
+  date: '2026-11-21'
+  known_good_sha256: 76a75049286219dc35f0532413c8fb30321ea4402c1074db31845149c75c350d
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 674
+source_hint: Duck Season

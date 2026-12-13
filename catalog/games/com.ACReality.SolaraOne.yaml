@@ -1,0 +1,22 @@
+package: com.ACReality.SolaraOne
+title: Solara One
+status: works
+tested_version: 3.04.003
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-21'
+  known_good_sha256: 5d397d17c30f929d0fe980cd35770e500f42282ad8348eb52ca0b75bbb82ab27
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 669
+source_hint: Solara One

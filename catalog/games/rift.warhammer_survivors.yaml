@@ -1,0 +1,19 @@
+package: rift.warhammer_survivors
+title: Warhammer Survivors
+status: works
+notes: Flat Windows game (no VR), runs through Proton.
+engine: Unity
+xr: '?'
+kind: rift
+pcvr_remove:
+- pcvr.revive
+as_is: true
+verified:
+  date: '2026-11-15'
+  known_good_sha256: 73f412f6b97b0d6e86750b90518ebc0bd24a5605288ac5b49164e6e05b57234f
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261022.6150929'
+  agent: 129
+  issue: 657
+source_hint: Warhammer Survivors

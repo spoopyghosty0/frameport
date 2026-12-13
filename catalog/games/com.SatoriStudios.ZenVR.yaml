@@ -1,0 +1,25 @@
+package: com.SatoriStudios.ZenVR
+title: ZenVR
+status: works
+tested_version: 1.17.3
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+- frame.unity_runtime_msaa_off
+- frame.unity_gl_shim
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-21'
+  known_good_sha256: e8eec5aeb365d666b80c5e2483c1f7e3ccac1156c48da90cca74461c2ff588bc
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 673
+source_hint: ZenVR Meditation

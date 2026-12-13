@@ -1,0 +1,24 @@
+package: jp.thinkr.kamitsubaki.virtualreality
+title: KAMITSUBAKI CITY VIRTUAL REALITY
+status: issues
+notes: Runs well, but text can't be typed in the game.
+tested_version: 1.0.10
+engine: Unity
+xr: OpenXR
+frame:
+- frame.meta_permissions
+- frame.stable_android_id
+- frame.unity_text_input
+device:
+- device.text_input_window
+adapter:
+  controller_models: 1
+  haptic_fix: 1
+  scene_emul: 1
+verified:
+  date: '2026-11-27'
+  known_good_sha256: 64e6f734680c10b701eef2508c6cc634617e2552f2bf44192df03bcf789268d2
+  app: 1.4.1
+  overport_cli: 1.2.5
+  issue: 699
+source_hint: 神椿市建設中。VIRTUAL REALITY

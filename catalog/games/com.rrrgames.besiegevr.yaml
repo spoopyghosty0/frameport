@@ -1,0 +1,25 @@
+package: com.rrrgames.besiegevr
+title: Besiege VR
+status: works
+notes: Menu and first level work.
+tested_version: 1.0.7
+engine: Unity
+xr: OpenXR
+frame:
+- frame.stable_android_id
+- frame.unity_text_input
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  scale: 1.5
+  refresh_rate: 72.0
+verified:
+  date: '2026-12-05'
+  known_good_sha256: 49aa86489dc843ee3aa8b9a650ecf5f6944e3e6a92a9f9beaaad17b2b711bb0f
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 726
+source_hint: Besiege VR

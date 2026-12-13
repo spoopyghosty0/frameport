@@ -1,0 +1,23 @@
+package: com.UCNVR.UltimateCustomNightVR
+title: Ultimate Custom Night VR
+status: works
+notes: Works with no issues
+tested_version: '1.0'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.unity_text_input
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+  hide_space_warp: 1
+verified:
+  date: '2026-11-10'
+  known_good_sha256: aaaaec4cdbb76173667b74daa89dcbcca80da99bd60c56869d6aa65c96d9f90b
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 619
+source_hint: ucnvr

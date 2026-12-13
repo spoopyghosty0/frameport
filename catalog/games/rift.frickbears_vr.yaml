@@ -1,0 +1,22 @@
+package: rift.frickbears_vr
+title: Five Nights at Frickbears 3 VR
+status: works
+notes: Runs with no issues
+engine: Unity
+xr: OpenXR+OpenVR
+kind: rift
+pcvr:
+- pcvr.xr_timefix
+- pcvr.steamvr_tuning
+pcvr_remove:
+- pcvr.revive
+as_is: true
+verified:
+  date: '2026-11-10'
+  known_good_sha256: 3beef508a72f6d1cecc58c2d9137e8f6874cd569373055769f3d6201e6509a3f
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 618
+source_hint: Frickbears VR

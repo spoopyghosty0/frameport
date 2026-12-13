@@ -1,0 +1,24 @@
+package: com.PeopleCanFly.Thunder
+title: Bulletstorm VR
+status: works
+tested_version: 1.4.1
+engine: Unreal
+xr: OpenXR
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.unreal_skip_obb_check
+- frame.hw_video_decode
+- frame.unreal_noreserve
+adapter:
+  haptic_fix: 1
+  refresh_rate: 120.0
+verified:
+  date: '2026-11-10'
+  known_good_sha256: 40b0d43d4f4fe194a587aa8e2931438eee8517a2f59b36997fbc0a7f53a330ef
+  app: 1.4.2.dev753
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 609
+source_hint: Bulletstorm

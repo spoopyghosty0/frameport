@@ -1,0 +1,23 @@
+package: com.CactusVRStudios.CactusCowboy3
+title: Cactus Cowboy 3
+status: works
+tested_version: '1.4'
+engine: Unity
+xr: OpenXR+VrApi
+frame:
+- frame.bhaptics_permission
+- frame.unity_text_input
+- frame.unity_multipass
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-11'
+  known_good_sha256: 68092412e0211bfa5f7e284a171329ed7d287f666c5449361d87bf904a01fa5c
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261106.6144341'
+  agent: 129
+  issue: 613
+source_hint: Cactus3

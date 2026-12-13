@@ -1,0 +1,24 @@
+package: com.ezone.sharks
+title: SHARKS
+status: works
+tested_version: '0.1'
+engine: Unity
+xr: OpenXR
+frame:
+- frame.photon_voice_audio_route
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-21'
+  known_good_sha256: 440f09e0c4562ad5ab0611cc984c767d0e4ede211da29e61e7c962b741bc659e
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261118.6185655'
+  agent: 129
+  issue: 679
+source_hint: SHARKS

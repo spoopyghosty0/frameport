@@ -1,0 +1,25 @@
+package: com.siedan.BadmintonTrainingSim
+title: BadmintonTrainingSim
+status: works
+tested_version: 2.3.2
+engine: Unity
+xr: OpenXR
+frame:
+- frame.photon_voice_audio_route
+- frame.stable_android_id
+- frame.unity_text_input
+- frame.unity_mic_ring
+- frame.hw_video_decode
+device:
+- device.text_input_window
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-12-11'
+  known_good_sha256: ecaa144420c82c174c02fae15061c24fe09530b8784e493bc45b27789d78c21b
+  app: 1.4.1
+  overport_cli: 1.2.5
+  frame_build: '20261201.6121205'
+  agent: 129
+  issue: 744
+source_hint: com.siedan.BadmintonTrainingSim
