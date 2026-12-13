@@ -253,6 +253,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Vendetta Forever | Quest | ✅ Works |  |
 | Vermillion | Quest | ✅ Works |  |
 | VR HOT Quest | Quest | ✅ Works |  |
+| VR-Kanojo | PC VR | ✅ Works |  |
 | VR4 | Quest | ✅ Works |  |
 | Walkabout Mini Golf | Quest | ✅ Works |  |
 | Wallace & Gromit in The Grand Getaway | Quest | ✅ Works |  |
@@ -281,7 +282,7 @@ Generated from [catalog/games](../catalog/games) by `scripts/compat_list.py`.
 | Fisherman | Quest | ⚠️ Works with issues | Loading screens have corruption, but everything works otherwise. |
 | Ghost Giant | Quest | ⚠️ Works with issues | 32-bit only, runs through FramePort's 32-bit bridge (experimental). |
 | GoldenEye VR | Quest | ⚠️ Works with issues | Sound works (from the second start on some setups). |
-| GT4 Revisited | Quest | ⚠️ Works with issues | Needs your own GT4 disc image. |
+| GT4 Revisited | Quest | ⚠️ Works with issues | Needs your own GT4 disc image: put GT4.iso in the Frame's shared storage (/sdcard). |
 | HardBullet | Quest | ⚠️ Works with issues | Loading screens (a cube overlay) are missing or corrupted up to FramePort 1.2.1; cube_quads (next release) shows them as six panels, not confirmed in the hea… |
 | Homeworld: Vast Reaches | Quest | ⚠️ Works with issues | The game starts but after selecting to start a new game it seems to crash. |
 | Just Dance VR | Quest | ⚠️ Works with issues | Plays; frame.justdance_local_save keeps progress between starts (quit with Exit game). |
