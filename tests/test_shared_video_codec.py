@@ -338,3 +338,55 @@ def test_setting_off_switches_the_frame_off_without_uploading(monkeypatch):
     frame.apply_video_decoding()
     assert [c for c, _ in calls] == ["video_codec_status", "video_codec_switch", "install_video_codec"]
     assert calls[1] == ("video_codec_switch", True)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="agent publication uses Linux symlinks")
+def test_old_decoder_users_line_is_replaced(monkeypatch, tmp_path):
+    """GitHub #709: the per-process `ls | grep` loop held up `lepton start` for 30-47 s; Update on Frame swaps it for
+    the background `find` line, next to the codec line and before the gamepad line."""
+    agent = agent_module(monkeypatch, tmp_path)
+    old = agent.VIDEO_CODEC_LINE + "\n" + agent.OLD_DECODER_USERS_LINES[0] + "\n" + agent.GAMEPAD_LINE
+    game, _ = anchor(agent, tmp_path, "com.video.game", LEPTON.format(line=old),
+                     patches=["frame.adapter", "frame.hw_video_decode", "device.steam_gamepad"])
+    assert agent.upgrade_launchers() == ["com.video.game"]
+    text = (game / "launch.sh").read_text()
+    assert agent.OLD_DECODER_USERS_LINES[0] not in text
+    assert text.count(agent.DECODER_USERS_LINE) == 1
+    assert (agent.VIDEO_CODEC_LINE + "\n" + agent.DECODER_USERS_LINE + "\n" + agent.GAMEPAD_LINE + "\n") in text
+    assert agent.upgrade_launchers() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the launcher line in bash")
+def test_decoder_users_line_reports_holders_in_the_background(tmp_path):
+    """The line under the launcher's `set -euo pipefail`: returns at once, and the background job names the
+    processes that hold the decoder node (here /dev/null stands in for the Iris node) in the line triage parses."""
+    import re
+    import shutil
+    import subprocess
+
+    if not shutil.which("bash") or not Path("/proc/self/fd").is_dir():
+        pytest.skip("no bash or /proc")
+    spec = importlib.util.spec_from_file_location("decoder_line_agent", ROOT / "agent/frameport_agent.py")
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    sysfs = tmp_path / "video4linux"
+    for name, label in (("video0", "other"), ("video1", "iris-decoder")):
+        (sysfs / name).mkdir(parents=True)
+        (sysfs / name / "name").write_text(label + "\n")
+    line = agent.DECODER_USERS_LINE.replace("/sys/class/video4linux", str(sysfs))
+    line = line.replace('dec=/dev/$(basename "$(dirname "$n")")', 'dec=/dev/null')
+    assert line != agent.DECODER_USERS_LINE
+    script = f"set -euo pipefail\nexec 9>{tmp_path / 'lock'}\nexec 3</dev/null\n{line}\nwait\necho done\n"
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    lines = out.stdout.splitlines()
+    assert lines[-1] == "done"
+    found = [x for x in lines if x.startswith("FramePort: hardware video decoder /dev/null in use by: ")]
+    assert len(found) == 1 and re.search(r"\(\d+\) ", found[0])
+    # no decoder on this system: nothing reported, and the launcher goes on
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    script = "set -euo pipefail\n" + agent.DECODER_USERS_LINE.replace("/sys/class/video4linux", str(empty)) \
+        + "\nwait\necho done\n"
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout == "done\n", out

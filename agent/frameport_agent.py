@@ -66,12 +66,20 @@ VIDEO_CODEC_LINE = ('codec_dir="$HOME/.local/share/frameport/video-codec"\n'
                     '! -x "$codec_dir/current/bin/podman" ]] || export PATH="$codec_dir/current/bin:$PATH"')
 HW_VIDEO_PATCH = "frame.hw_video_decode"
 # Who holds the Iris decoder when the game starts: it takes an 8K video only while nothing else has it open, and
-# Steam's own web helper sometimes keeps it (GitHub #437: Batman's 8K cutscenes fell back to software)
-DECODER_USERS_LINE = ('for f in /sys/class/video4linux/video*/name; do grep -qs iris-decoder "$f" && '
-                      'dec=/dev/$(basename "$(dirname "$f")"); done; [[ -z "${dec:-}" ]] || '
-                      'echo "FramePort: hardware video decoder $dec in use by: $(for p in /proc/[0-9]*; do '
-                      'ls -l "$p/fd" 2>/dev/null | grep -q " $dec\\$" && printf "%s(%s) " "$(cat "$p/comm")" '
-                      '"${p#/proc/}"; done)"')
+# Steam's own web helper sometimes keeps it (GitHub #437: Batman's 8K cutscenes fell back to software). One `find`
+# over the fd links, in the background (without the launcher's lock fd 9), so it never delays `lepton start`
+# (GitHub #709, @parkerlreed: the earlier per-process `ls | grep` loop, OLD_DECODER_USERS_LINES, took 30-47 s while
+# Steam was busy). Session triage parses its output line (catalog/triage.yaml, steamwebhelper holder).
+DECODER_USERS_LINE = ('{ n=$(grep -ls iris-decoder /sys/class/video4linux/video*/name 2>/dev/null | head -n1) '
+                      '|| true; [[ -z "$n" ]] || { dec=/dev/$(basename "$(dirname "$n")"); '
+                      'echo "FramePort: hardware video decoder $dec in use by: $(find /proc/[0-9]*/fd -maxdepth 1 '
+                      '-lname "$dec" 2>/dev/null | cut -d/ -f3 | sort -un | while read -r p; do '
+                      'printf "%s(%s) " "$(cat "/proc/$p/comm" 2>/dev/null)" "$p"; done)"; }; } 9>&- &')
+OLD_DECODER_USERS_LINES = ('for f in /sys/class/video4linux/video*/name; do grep -qs iris-decoder "$f" && '
+                           'dec=/dev/$(basename "$(dirname "$f")"); done; [[ -z "${dec:-}" ]] || '
+                           'echo "FramePort: hardware video decoder $dec in use by: $(for p in /proc/[0-9]*; do '
+                           'ls -l "$p/fd" 2>/dev/null | grep -q " $dec\\$" && printf "%s(%s) " "$(cat "$p/comm")" '
+                           '"${p#/proc/}"; done)"',)
 # earlier codec lines: agent <= 70 (per-game codec extracted from the APK, line in every launcher) and PR #128's
 # shared line (in every Lepton launcher)
 OLD_CODEC_LINES = ('[[ ! -x "$app_dir/frameport-codec/bin/podman" ]] || '
@@ -4501,7 +4509,8 @@ def wants_hw_video(anchor):
 def set_codec_line(text, want):
     """A Lepton launcher with the current codec line (+ the decoder users line) where it belongs (want) or none;
     earlier lines are dropped."""
-    text = text.replace(DECODER_USERS_LINE + "\n", "")
+    for line in (DECODER_USERS_LINE, *OLD_DECODER_USERS_LINES):
+        text = text.replace(line + "\n", "")
     at = -1
     for line in (VIDEO_CODEC_LINE, *OLD_CODEC_LINES):
         i = text.find(line + "\n")
