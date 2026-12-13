@@ -257,7 +257,8 @@ def main() -> int:
              ("settings-artwork", lambda a: a.page.run_task(a.settings_view.show_section, "artwork")),
              ("settings-installing", lambda a: a.page.run_task(a.settings_view.show_section, "installing")),
              ("settings-data", lambda a: a.page.run_task(a.settings_view.show_section, "data")),
-             ("settings-controllers", lambda a: a.page.run_task(a.settings_view.show_section, "controllers"))]
+             ("settings-controllers", lambda a: a.page.run_task(a.settings_view.show_section, "controllers")),
+             ("settings-resolution", lambda a: a.page.run_task(a.settings_view.show_section, "resolution"))]
     if game:
         steps.insert(1, ("game", lambda a: a.open_game(game)))
         steps.insert(2, ("game-customize", lambda a: a.open_game(game, advanced=True)))
