@@ -656,10 +656,41 @@ static void init(void) {
 // dlsym on libGLESv2.so, so glBindFramebuffer below only reaches engines that import it) and after every framebuffer
 // bind that does come through here; the game's own glEnable of it is dropped. OVRPlugin's copies into the eye images
 // run on Unity's render thread, in the same context.
+// GL_FRAMEBUFFER_SRGB_EXT is only a valid glDisable/glEnable cap with GL_EXT_sRGB_write_control: without it the call
+// leaves GL_INVALID_ENUM pending, and a pending error made the Frame's runtime leak GPU objects every frame (QuestZDoom,
+// #237). The extension list is read once per context (the real glGetString: the shim's own filters it) and cached.
 #define GL_FRAMEBUFFER_SRGB_EXT 0x8DB9
-static int srgb_logged;
+#define SRGB_CTX_SLOTS 16
+static pthread_mutex_t srgb_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { EGLContext ctx; int has; } srgb_ctx[SRGB_CTX_SLOTS];
+static int srgb_next;
+static int srgb_logged, srgb_missing_logged;
+static int srgb_write_control(void) {
+    EGLContext ctx = d.GetCurrentContext ? d.GetCurrentContext() : EGL_NO_CONTEXT;
+    if (ctx == EGL_NO_CONTEXT) return 0;
+    pthread_mutex_lock(&srgb_lock);
+    for (int i = 0; i < SRGB_CTX_SLOTS; i++)
+        if (srgb_ctx[i].ctx == ctx) {
+            int has = srgb_ctx[i].has;
+            pthread_mutex_unlock(&srgb_lock);
+            return has;
+        }
+    pthread_mutex_unlock(&srgb_lock);
+    const char *ext = real_glGetString ? (const char *)real_glGetString(GL_EXTENSIONS) : NULL;
+    const char *at = ext ? strstr(ext, "GL_EXT_sRGB_write_control") : NULL;
+    int has = at && (at == ext || at[-1] == ' ') && (at[25] == ' ' || at[25] == 0);
+    pthread_mutex_lock(&srgb_lock);
+    srgb_ctx[srgb_next].ctx = ctx;  // a context deleted and its handle reused keeps its slot: same driver, same answer
+    srgb_ctx[srgb_next].has = has;
+    srgb_next = (srgb_next + 1) % SRGB_CTX_SLOTS;
+    pthread_mutex_unlock(&srgb_lock);
+    if (!has && !srgb_missing_logged++)
+        LOG("GL shim: gl_gamma_space=1 but this context has no GL_EXT_sRGB_write_control: sRGB conversion stays on");
+    return has;
+}
 static void srgb_conversion_off(void) {
-    if (real_glDisable) real_glDisable(GL_FRAMEBUFFER_SRGB_EXT);
+    if (!real_glDisable || !srgb_write_control()) return;
+    real_glDisable(GL_FRAMEBUFFER_SRGB_EXT);
     if (!srgb_logged++) LOG("GL shim: no sRGB write conversion (gl_gamma_space=1)");
 }
 EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {

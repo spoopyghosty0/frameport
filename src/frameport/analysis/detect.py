@@ -70,6 +70,8 @@ IL2CPP_METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 #     frame.horizon_platform_stub, GitHub #511) (2026-11)
 # 31: obb_mount (the game mounts its OBBs as disk images through StorageManager.mountObb, which Lepton can't:
 #     frame.obb_mount_emul, GitHub #308) (2026-11)
+# 32: unity_color_space (PlayerSettings.m_ActiveColorSpace; Gamma + GLES offers adapter.gl_gamma_space, PR #534)
+#     (2026-12)
 ANALYSIS_VERSION = 31  # (cortopia_org_id's TMNT layout, GitHub #422, needed no re-analysis: see the patch)
 
 
@@ -425,6 +427,14 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
             msaa_levels = count_msaa_levels(ggm)
         except Exception:
             msaa_levels = 0
+    unity_colour_space = None  # PlayerSettings.m_ActiveColorSpace: 0 Gamma, 1 Linear (adapter.gl_gamma_space)
+    if ggm is not None:
+        try:
+            from ..patches.frame.unity_no_msaa import color_space
+
+            unity_colour_space = color_space(ggm)
+        except Exception:
+            unity_colour_space = None
 
     cats = axml.categories(manifest)
     manifest_strings = axml.Axml(manifest).strings()
@@ -529,6 +539,7 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
             # a MAIN activity in its own process: Lepton watches only the main one (frame.main_process)
             "separate_process": axml.separate_process_activities(manifest),
             "unity_version": unity_version(ggm, lib_bytes.get("libunity.so")) if engine == "Unity" else None,
+            "unity_color_space": unity_colour_space,
             # the minimum Android version the APK declares (read from the original: OVRPort lowers it to 29)
             "min_sdk": axml.min_sdk(manifest),
             # a website in an Android wrapper (TWA): nothing to port

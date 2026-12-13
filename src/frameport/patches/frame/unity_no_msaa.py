@@ -24,6 +24,18 @@ def count_msaa_levels(ggm_bytes: bytes) -> int:
     return sum(1 for _, _, level in _levels(ggm_bytes) if level.get("antiAliasing", 0) > 1)
 
 
+def color_space(ggm_bytes: bytes) -> int | None:
+    """PlayerSettings.m_ActiveColorSpace: 0 = Gamma, 1 = Linear (None when it can't be read)."""
+    import UnityPy
+
+    env = UnityPy.load(ggm_bytes)
+    for obj in env.objects:
+        if obj.type.name == "PlayerSettings":
+            value = obj.read_typetree().get("m_ActiveColorSpace")
+            return int(value) if value is not None else None
+    return None
+
+
 def disable_msaa(ggm_bytes: bytes) -> bytes | None:
     """Set every quality level's antiAliasing to 0 by patching the int in place (re-serializing with UnityPy breaks
     scene loading). The field is found through the 4-int run skinWeights (blendWeights before Unity 2019),

@@ -697,6 +697,7 @@ class AdapterSetting(Patch):
         return UI.get(self.key, {}).get("help") or super().summary
 
     def detect(self, a):
+        from . import applicability as ap
         from .applicability import uses_equirect_layers, uses_render_models, uses_scene
 
         if self.key == "controller_fix" and a.extra.get("hand_tracking_only"):
@@ -733,6 +734,13 @@ class AdapterSetting(Patch):
             # OVRPort's patch_disable_space_warp doesn't reach UE5). Off until confirmed in more games.
             return Suggestion(False, "Unreal Engine 5 game with Meta's space warp: turn on if the picture flickers or "
                                      "smears (for example Into The Radius 2).", {"value": 1})
+        if (self.key == "gl_gamma_space" and a.engine == "Unity" and (a.extra or {}).get("unity_color_space") == 0
+                and ap.is_gles(a)):
+            # Offered, not on: confirmed in PLAY'A VR and Bigscreen Beta (PR #534), but a Gamma game whose eye
+            # images aren't substituted with sRGB ones would get darker. Read by the GL shim only.
+            return Suggestion(False, "Unity game set to Gamma colour space on OpenGL ES: if the picture is washed "
+                                     "out, grey instead of black, turn this on together with the GL shim for Unity "
+                                     "(for example PLAY'A VR, Bigscreen Beta).", {"value": 1})
         if self.key == "gl_error_clear" and (a.extra or {}).get("tbxr_libs"):
             # QuestZDoom (#237) leaves GL_INVALID_ENUM pending every frame; the runtime's GL check failed on it at
             # the first swapchain and its GL interop then leaked GPU objects (~100 a second) until the Frame slowed

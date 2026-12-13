@@ -2047,7 +2047,7 @@ For games whose picture is washed out, grey instead of black (for example PLAY'A
 
 - `adapter.gl_gamma_space`
 - **Changes:** Game setting: stored in the build and on the Frame (settings.conf); can be changed without a rebuild.
-- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Offered (off), value `1`:** Unity game set to Gamma colour space on OpenGL ES: if the picture is washed out, grey instead of black, turn this on together with the GL shim for Unity (for example PLAY'A VR, Bigscreen Beta).
 - **Options:**
   - Value: int, default `0`.
   - Game settings → Troubleshooting → "Gamma colour space (OpenGL ES)" (advanced).

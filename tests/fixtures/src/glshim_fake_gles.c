@@ -53,7 +53,27 @@ static void draw(void) {
     }
 }
 
-API const GLubyte *glGetString(GLenum name) { return (const GLubyte *)(name == GL_EXTENSIONS ? "GL_EXT_a GL_EXT_b" : "fake"); }
+// gl_gamma_space: the extension list can be changed, and GL_FRAMEBUFFER_SRGB_EXT switches are counted (an invalid cap
+// without GL_EXT_sRGB_write_control too)
+static const char *extensions = "GL_EXT_a GL_EXT_b";
+struct fake_srgb { int disables, enables, other_enables, invalid, binds, ext_queries; };
+static struct fake_srgb srgb;
+API void fake_extensions(const char *ext) { extensions = ext; }
+API struct fake_srgb *fake_srgb(void) { return &srgb; }
+static int srgb_cap(GLenum cap) {
+    if (cap != 0x8DB9) return 0;
+    if (!strstr(extensions, "GL_EXT_sRGB_write_control ") && !(strlen(extensions) >= 25
+            && !strcmp(extensions + strlen(extensions) - 25, "GL_EXT_sRGB_write_control")))
+        ++srgb.invalid;
+    return 1;
+}
+API void glDisable(GLenum cap) { if (srgb_cap(cap)) ++srgb.disables; }
+API void glEnable(GLenum cap) { if (srgb_cap(cap)) ++srgb.enables; else ++srgb.other_enables; }
+API void glBindFramebuffer(GLenum target, GLuint fb) { (void)target; (void)fb; ++srgb.binds; }
+API const GLubyte *glGetString(GLenum name) {
+    if (name == GL_EXTENSIONS) ++srgb.ext_queries;
+    return (const GLubyte *)(name == GL_EXTENSIONS ? extensions : "fake");
+}
 API const GLubyte *glGetStringi(GLenum name, GLuint i) { (void)name; return (const GLubyte *)(i ? "GL_EXT_b" : "GL_EXT_a"); }
 API void glGetIntegerv(GLenum pname, GLint *v) {
     switch (pname) {
@@ -166,6 +186,11 @@ API void glDrawElementsBaseVertexOES(GLenum m, GLsizei c, GLenum t, const void *
     (void)m; (void)c; (void)t; (void)i; (void)b; draw();
 }
 API EGLContext eglGetCurrentContext(void) { return context; }
+API EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
+    (void)dpy; (void)draw; (void)read;
+    context = ctx;
+    return EGL_TRUE;
+}
 API __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *name) {
     Dl_info info;
     if (!dladdr((void *)eglGetProcAddress, &info)) return NULL;
