@@ -36,8 +36,8 @@ class Launcher(Patch):
 
     def validate(self, ctx):
         manifest = ctx.ws.read(MANIFEST)
-        return [("Launchable in Lepton", axml.launcher_on_activity(manifest),
-                 "an activity with category LAUNCHER (an activity-alias alone isn't started)")]
+        return [("Launchable in Lepton", axml.main_launcher(manifest, ("activity",)),
+                 "an activity with action MAIN and category LAUNCHER (an activity-alias alone isn't started)")]
 
 
 class NoDebuggable(Patch):

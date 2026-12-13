@@ -88,6 +88,32 @@ def test_fix_launcher(quest_manifest):
     assert len(fixed) > len(quest_manifest)
 
 
+def test_fix_launcher_with_a_stray_launcher_category():
+    """GitHub #545 (Ultrawings): MAIN+INFO on the game's activity, LAUNCHER without MAIN only on Google VR's
+    TransitionVRActivity: Lepton found no MAIN+LAUNCHER activity ("APP_ACTIVITY is empty")."""
+    from conftest import build_axml
+
+    def activity(name, action, cats):
+        out = [("start", "activity", [("name", "str", name)]), ("start", "intent-filter", [])]
+        if action:
+            out += [("start", "action", [("name", "str", axml.MAIN)]), ("end", "action")]
+        for c in cats:
+            out += [("start", "category", [("name", "str", c)]), ("end", "category")]
+        return out + [("end", "intent-filter"), ("end", "activity")]
+    m = build_axml([("start", "manifest", [("package", "str", "com.x.wings")]), ("start", "application", []),
+                    *activity("com.unity3d.player.UnityPlayerActivity", True, [axml.INFO]),
+                    *activity("com.google.vr.TransitionVRActivity", False, [axml.LAUNCHER]),
+                    ("end", "application"), ("end", "manifest")])
+    assert not axml.main_launcher(m)
+    fixed = axml.fix_launcher(m)
+    assert fixed and axml.main_launcher(fixed, ("activity",))
+    assert axml.fix_launcher(fixed) is None
+    assert len(fixed) == len(m)  # the existing LAUNCHER string is reused
+    # analysis: the stray LAUNCHER doesn't hide the INFO-only start activity
+    cats = axml.categories(m)
+    assert axml.INFO in cats and axml.LAUNCHER in cats
+
+
 def test_nodebug(quest_manifest):
     fixed = axml.set_bool_attr(quest_manifest, "application", "debuggable", False)
     assert axml.Axml(fixed).get_bool("application", "debuggable") is False

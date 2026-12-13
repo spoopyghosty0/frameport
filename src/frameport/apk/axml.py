@@ -332,14 +332,28 @@ def categories(manifest: bytes) -> set[str]:
     return {v for el in x.elements() if el.name == "category" for v in [x.attr_str(el, "name")] if v}
 
 
+def main_launcher(manifest: bytes, elements: tuple[str, ...] = ("activity", "activity-alias")) -> bool:
+    """A component (of `elements`) whose intent filters have both action MAIN and category LAUNCHER: what Lepton
+    starts. A LAUNCHER category without MAIN (e.g. Google VR's TransitionVRActivity in Ultrawings, GitHub #545)
+    doesn't count."""
+    names = Axml(manifest).strings()
+
+    def has(items, kind, value):
+        return any(k == kind and i < len(names) and names[i] == value for k, _, i in items)
+
+    return any(el in elements and has(items, "category", LAUNCHER) and has(items, "action", MAIN)
+               for el, _, items in component_filters(manifest))
+
+
 def fix_launcher(manifest: bytes) -> bytes | None:
-    """Lepton only launches activities with category LAUNCHER: retarget category INFO to LAUNCHER."""
+    """Lepton only launches activities with category LAUNCHER: retarget category INFO to LAUNCHER. Also when the
+    manifest has a LAUNCHER category somewhere but no MAIN + LAUNCHER component (GitHub #545)."""
     x = Axml(manifest)
     names = x.strings()
-    if INFO not in names or LAUNCHER in names:
+    if INFO not in names or (LAUNCHER in names and main_launcher(manifest)):
         return None
     info = names.index(INFO)
-    launcher = x.append_string(LAUNCHER)
+    launcher = names.index(LAUNCHER) if LAUNCHER in names else x.append_string(LAUNCHER)
     return x.bytes() if x.retarget("category", info, launcher) else None
 
 

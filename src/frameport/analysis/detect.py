@@ -459,7 +459,8 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
         direct_vrapi=direct_vrapi,
         libs=libs,
         launcher_activity=activity,
-        has_info_category=axml.INFO in cats and axml.LAUNCHER not in cats,
+        # per component: a stray LAUNCHER without MAIN doesn't make the app startable (GitHub #545)
+        has_info_category=axml.INFO in cats and not axml.main_launcher(manifest),
         meta_permissions=axml.undeclared_meta_permissions(manifest),
         uses_glad_gl=uses_glad,
         unity_msaa_levels=msaa_levels,
