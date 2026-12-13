@@ -331,7 +331,8 @@ def test_which_patches_work_on_the_bridge():
     ok = {p.id for p in base.all_patches() if base.works_on_a32(p)}
     assert {p for p in ok if base.get(p).category in ("overport", "frame")} == {
         "frame.a32_bridge", "frame.adapter", "frame.launcher", "frame.main_process",
-        "frame.browser_handoff", "frame.stable_android_id"}  # manifest edits / Java / strings: any ABI
+        "frame.browser_handoff", "frame.stable_android_id",  # manifest edits / Java / strings: any ABI
+        "frame.avatar_stub"}  # a 32-bit stand-in for the guest library
     assert "adapter.scale" in ok and "device.text_input_window" in ok
     assert not {f"adapter.{k}" for k in XRSHIM_SETTINGS} & ok
     a = _analysis()
@@ -595,3 +596,56 @@ def test_audio_pacing(tmp_path):
     subprocess.run([str(binary)], check=True, timeout=60)
     host = (root / "native/a32translator/bridge/host/android.c").read_text()
     assert "a32_pace_before(" in host and 'getenv("A32_AUDIO_PACING")' in host
+
+
+def test_avatar_stub_for_the_guest_library(tmp_path, monkeypatch):
+    """First Steps (GitHub #746, 32-bit Unreal): Meta's avatar loader aborts the game ("Failed to launch
+    SystemActivities"). After the bridge's conversion the stand-in replaces the guest library (a 32-bit ARM ELF with
+    the loader's ovr* functions); Java's arm64 libovravatarloader.so stays the bridge stub that loads it."""
+    from frameport.analysis import elf
+    from frameport.analysis.stubgen import build_stub_library
+    from frameport.patches.frame import artifact
+    from frameport.tools import overport
+
+    monkeypatch.setattr(overport, "ensure_runtime_lib", lambda name, abi, rep: (tmp_path / "rt").write_bytes(
+        _ovrport(name, abi)) and tmp_path / "rt")
+    real = build_stub_library(["JNI_OnLoad", "ovrAvatar_InitializeAndroid", "ovrAvatarMessage_Pop"],
+                              soname="libovravatarloader.so", abi="armeabi-v7a")
+    real = real.replace(b"\x00\x00\xa0\xe3", b"\x01\x00\xa0\xe3")  # mov r0, #1: not the stand-in's code
+    p = tmp_path / "ue4.apk"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("AndroidManifest.xml", _manifest())
+        z.writestr("lib/armeabi-v7a/libUE4.so", b"\x7fELF-ue4")
+        z.writestr("lib/armeabi-v7a/libovravatarloader.so", real)
+    a = _analysis(engine="Unreal", libs=["libUE4.so", "libovravatarloader.so"])
+    stub = base.get("frame.avatar_stub")
+    assert stub.applies(a) and stub.detect(a) is None and base.works_on_a32(stub)
+    assert not stub.applies(_analysis(abis=["x86"], libs=["libovravatarloader.so"]))
+    recipe = {"frame.a32_bridge": {}, "frame.avatar_stub": {}}
+    with ApkWorkspace(p) as ws:
+        assert not stub.apply(base.ApkContext(ws, a, {}, Reporter(), recipe))  # not converted: nothing runs it
+        for pid in ("frame.a32_bridge", "frame.avatar_stub"):
+            assert base.get(pid).apply(base.ApkContext(ws, a, {}, Reporter(), recipe))
+        assert not stub.apply(base.ApkContext(ws, a, {}, Reporter(), recipe))  # once
+        guest = ws.read_lib("libovravatarloader.a32.so")
+        java = ws.read_lib("libovravatarloader.so")
+    assert java == artifact("arm64-v8a", a32_bridge.STUB)  # the bridge's stub, untouched
+    assert not elf.is_64bit(guest) and guest[18] == 40  # ELFCLASS32, EM_ARM
+    assert elf.dyn_symbols(guest, True) == {"ovrAvatar_InitializeAndroid", "ovrAvatarMessage_Pop"}
+    assert elf.soname(guest) == "libovravatarloader.so"
+    assert b"\x00\x00\xa0\xe3\x1e\xff\x2f\xe1" in guest  # mov r0, #0 ; bx lr
+
+
+def test_first_steps_catalog_recipe_builds():
+    """The catalog's First Steps entry (GitHub #746): the bridge and the avatar stand-in, and check_a32 accepts it."""
+    from frameport import build
+    from frameport.recommend import catalog
+
+    entry = catalog.lookup("com.oculus.MontereySetup")
+    assert entry is not None and {"frame.a32_bridge", "frame.avatar_stub"} <= set(entry.frame)
+    a = _analysis(package="com.oculus.MontereySetup", engine="Unreal",
+                  libs=["libUE4.so", "libovravatarloader.so", "libOVRPlugin.so", "libvrapi.so"],
+                  extra={"size": 1, "vr_kind": "quest"})
+    r = engine.suggest(a)
+    assert {"frame.a32_bridge", "frame.avatar_stub"} <= set(r.patches)
+    build.check_a32(a, r)

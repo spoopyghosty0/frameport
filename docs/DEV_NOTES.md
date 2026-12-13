@@ -266,7 +266,10 @@ Rick and Morty runs on the Frame via its catalog recipe (OpenVR, no Revive),
   so; a catalog entry for a 32-bit game that neither names nor removes the bridge predates it: bridge kept, status
   unknown; parity gives bridge builds without a bridge known-good "new build (no baseline)"; library migration
   `a32_bridge_on` turned the bridge on once in every 32-bit recipe, user ones too, unless the catalog's frame_remove
-  names it).
+  names it). `frame.avatar_stub` (`a32 = True`, runs after the bridge) replaces the guest library
+  `libovravatarloader.a32.so` with a 32-bit `stubgen` stand-in (`build_stub_library(abi="armeabi-v7a")`: mov r0,#0;
+  bx lr) and leaves Java's arm64 `libovravatarloader.so` (the bridge stub; the bridge skips a missing JNI_OnLoad);
+  First Steps, GitHub #746.
   Analysis `extra.headset` (ANALYSIS_VERSION 15): gearvr / go / quest → "Gear VR" / "Oculus Go" platform + Steam tag.
   Catalog: `headset:` field; com.fallen.affected, net.mobilemischief.spunkydungeon, com.ccpgames.gunjack (works, 2026-10-12). Per-game a32 findings (AFFECTED, Spunky Dungeon, Gunjack's signature check `fp_a32_signature.txt`, synthetic Gear VR input, Quest builds `fp_a32_headset.txt` / `quest_touch`, recenter, debugging aids `A32_BREAK` / `A32_STRACE` / `A32_PERFMAP`, translator profiling): docs/DEVICE_NOTES.md#a32-bridge-games-lessons-debugging-aids-profiling.
 - `scripts/` — `package.py` (flet build/pack), `eval_heuristics.py` (score heuristics), `ui_smoke.py` (GUI screenshots).

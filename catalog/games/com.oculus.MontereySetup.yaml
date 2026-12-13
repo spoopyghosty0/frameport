@@ -1,0 +1,22 @@
+package: com.oculus.MontereySetup
+title: First Steps
+status: unknown
+notes: 'Meta''s Quest 1 tutorial, 32-bit only: runs through FramePort''s 32-bit bridge (experimental). Meta''s avatar
+  library stopped it at start (it needs Meta''s Horizon app); a do-nothing 32-bit stand-in replaces it, so the
+  tutorial runs without Meta avatars (the hands may not show). Not yet tested past that point (GitHub 746).'
+details: 'Unreal Engine 4.18 NativeActivity, OVRPlugin + VrApi 1.16, GLES, Avatar SDK. Before the stand-in the log
+  showed `OVRAvatar-Loader: ovrAvatar_Initialize: Failed to load AvatarSDK driver (-1)!` then `DisplayErrorAndExit:
+  Failed to launch SystemActivities` and exit 127. frame.avatar_stub writes the 32-bit stand-in as the bridge''s
+  guest library (libovravatarloader.a32.so).'
+tested_version: '1.0'
+engine: Unreal
+xr: VrApi
+frame:
+- frame.a32_bridge
+- frame.avatar_stub
+verified:
+  date: '2026-12-12'
+  issue: 746
+updated: '2026-12-12'
+min_app: 1.4.3
+source_hint: First Steps

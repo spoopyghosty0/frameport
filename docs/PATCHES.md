@@ -45,11 +45,11 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Replace application label and icon](#patch_replace_icon_label) | `patch_replace_icon_label` | Patches from OVRPort | default |
 | [Pico/YVR/Quest metadata](#patch_vr_metadata) | `patch_vr_metadata` | Patches from OVRPort | default |
 | [VrApi → OpenXR adapter (OVRPort)](#patch_vrapi_openxr) | `patch_vrapi_openxr` | Patches from OVRPort |  |
-| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 10 |
+| [32-bit ARM bridge (Gear VR / Go games)](#frame-a32_bridge) | `frame.a32_bridge` | Steam Frame patches | 11 |
 | [FrameBridge OpenXR adapter](#frame-adapter) | `frame.adapter` | Steam Frame patches | default |
 | [Content files from the game's data](#frame-asset_files) | `frame.asset_files` | Steam Frame patches | 4 |
 | [Asset-file service bypass](#frame-asset_files_stub) | `frame.asset_files_stub` | Steam Frame patches |  |
-| [Skip Meta avatars](#frame-avatar_stub) | `frame.avatar_stub` | Steam Frame patches | 2 |
+| [Skip Meta avatars](#frame-avatar_stub) | `frame.avatar_stub` | Steam Frame patches | 3 |
 | [bHaptics: skip the Bluetooth permission request](#frame-bhaptics_permission) | `frame.bhaptics_permission` | Steam Frame patches | 19 |
 | [BlazeRush: controllers without Meta avatars, own shader cache](#frame-blazerush) | `frame.blazerush` | Steam Frame patches | 1 |
 | [Browser for sign-ins: open pages in Steam's browser](#frame-browser_handoff) | `frame.browser_handoff` | Steam Frame patches | 1 |
@@ -546,7 +546,7 @@ Runs a 32-bit game (Gear VR, Oculus Go, early Quest) on the Frame, which only ru
 - `frame.a32_bridge` · experimental · also for 2D apps · revision 2
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested (on):** 32-bit-only game: the Frame can't run 32-bit ARM code, the bridge translates it.
-- **Catalog games (10):** AFFECTED: The Manor, First Contact, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods, Shadow Point and 2 more.
+- **Catalog games (11):** AFFECTED: The Manor, First Contact, First Steps, Ghost Giant, Gunjack, HeroBound 2, HeroBound: First Steps, Journey of the Gods and 3 more.
 - **Suggested by launch-test signatures:**
   - `a32-default-swapchain` (fatal): The 32-bit game crashed on its first frame in the 32-bit bridge, which took VrApi's built-in black or loading-icon layer for a picture of the game (for example Smash Hit VR Remastered).
   - `a32-jit-overflow` (fatal): The 32-bit bridge's translator stopped the game on a long run of instructions it hands to its interpreter, for example OpenSSL's ARMv8 SHA-1 code in Pinball FX2 VR.
@@ -606,7 +606,7 @@ Lets games start that would stop at Meta's avatars (for example BlazeRush). No M
 - `frame.avatar_stub`
 - **Changes:** Changes the APK (a rebuild and reinstall apply it).
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
-- **Catalog games (2):** BlazeRush, First Steps with Hand Tracking.
+- **Catalog games (3):** BlazeRush, First Steps, First Steps with Hand Tracking.
 - **Suggested by launch-test signatures:**
   - `avatar-driver-missing` (fatal): Meta's avatar library stopped the game because it needs Meta's Horizon app.
 - **Source:** [patches/frame/avatar_stub.py](../src/frameport/patches/frame/avatar_stub.py)

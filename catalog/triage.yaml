@@ -512,7 +512,8 @@ signatures:
     severity: fatal
     diagnosis: Meta's avatar library stopped the game because it needs Meta's Horizon app. A do-nothing stand-in lets the game run without Meta avatars (for example BlazeRush).
     suggest: [frame.avatar_stub]
-    supersedes: [native-crash, java-crash]
+    # the same line also matches meta-system-activities, whose "FramePort can't provide those" is wrong here
+    supersedes: [native-crash, java-crash, meta-system-activities]
   - id: vrapi-fov-before-tracking
     pattern: 'OVRPortVrApi: FOV properties: [0-9.]+ x [0-9.]+ degrees \(default, nothing known before tracking\)'
     severity: info

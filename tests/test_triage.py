@@ -314,6 +314,8 @@ def test_avatar_driver_missing():
            "driver (-1)!\n10-06 18:42:51.351  1130  1158 F OVRAvatar-Loader: DisplayErrorAndExit: Failed to launch "
            "SystemActivities\n")
     assert triage(log, "EXITED", "ru.targem.blazerush").suggestions() == ["frame.avatar_stub"]
+    # the avatar finding explains the abort: not the generic "Meta's system screens, can't be provided" one
+    assert {f.id for f in triage(log, "EXITED", "ru.targem.blazerush").findings} == {"avatar-driver-missing"}
 
 
 def test_x86_linux_program_without_fex():
