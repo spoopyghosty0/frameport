@@ -1188,11 +1188,41 @@ def cmd_install_lepton(args):
 
 
 # ------------------------------------------------------------------------------------- Steam shortcuts (binary VDF)
-TYPE_MAP, TYPE_STRING, TYPE_INT, TYPE_END = 0, 1, 2, 8
+# Binary KeyValues types. Steam writes maps, strings and int32 in shortcuts.vdf; the others can come from other tools
+# or hand-written files (GitHub #696) and are kept exactly as they are (VdfInt / VdfFloat / VdfWString).
+TYPE_MAP, TYPE_STRING, TYPE_INT, TYPE_FLOAT, TYPE_PTR, TYPE_WSTRING, TYPE_COLOR, TYPE_UINT64, TYPE_END, TYPE_INT64 = \
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 10
+VDF_FIXED = {TYPE_INT: "<I", TYPE_PTR: "<I", TYPE_COLOR: "<I", TYPE_UINT64: "<Q", TYPE_INT64: "<q"}
+# FramePort's own shortcut tags (Frame and PC): entries with one may be rewritten (key spelling, #263) like the one an
+# operation changes; every other entry must be written back byte for byte (vdf_write_checked)
+FRAMEPORT_TAGS = ("Quest on Frame", "PC VR on Frame", "Windows game on Frame", "Linux app on Frame",
+                  "FramePort PC VR", "Rift via Revive")
 
 
 def shortcut_appid(exe, title):
     return zlib.crc32((exe + title).encode("utf-8")) | 0x80000000
+
+
+class VdfInt(int):
+    """An integer of another binary type than int32 (pointer, color, uint64, int64): written back as that type."""
+
+    def __new__(cls, value, kind):
+        obj = super().__new__(cls, value)
+        obj.kind = kind
+        return obj
+
+
+class VdfFloat(float):
+    """A float32 value; its 4 bytes are kept, so it is written back exactly (NaN payloads too)."""
+
+    def __new__(cls, raw):
+        obj = super().__new__(cls, struct.unpack("<f", raw)[0])
+        obj.raw = bytes(raw)
+        return obj
+
+
+class VdfWString(str):
+    """A wide (UTF-16LE) string value."""
 
 
 class VdfMap(dict):
@@ -1221,7 +1251,9 @@ class VdfMap(dict):
             self[key] = value
 
 
-def vdf_decode(data):
+def vdf_decode(data, raw=None):
+    """Binary VDF -> VdfMap. raw (a dict): filled with {id(entry): (entry, its bytes)} for every child of the
+    top-level shortcuts map, so a writer can check that it writes untouched entries back unchanged."""
     pos = 0
 
     def cstring():
@@ -1231,48 +1263,136 @@ def vdf_decode(data):
         pos = end + 1
         return value
 
-    def node():
+    def fixed(fmt):
+        nonlocal pos
+        value = struct.unpack_from(fmt, data, pos)[0]
+        pos += struct.calcsize(fmt)
+        return value
+
+    def node(depth, name=""):
         nonlocal pos
         out = VdfMap()
         while True:
+            if pos >= len(data):
+                raise AgentError("shortcuts.vdf ends in the middle of an entry; not modifying it")
             kind = data[pos]
             pos += 1
             if kind == TYPE_END:
                 return out
             key = cstring()
+            start = pos
             if kind == TYPE_MAP:
-                value = node()
+                value = node(depth + 1, key)
             elif kind == TYPE_STRING:
                 value = cstring()
             elif kind == TYPE_INT:
-                value = struct.unpack_from("<I", data, pos)[0]
+                value = fixed("<I")
+            elif kind in VDF_FIXED:
+                value = VdfInt(fixed(VDF_FIXED[kind]), kind)
+            elif kind == TYPE_FLOAT:
+                value = VdfFloat(data[pos:pos + 4])
+                if len(value.raw) != 4:
+                    raise AgentError("shortcuts.vdf ends in the middle of an entry; not modifying it")
                 pos += 4
+            elif kind == TYPE_WSTRING:
+                end = pos
+                while data[end:end + 2] not in (b"\0\0", b""):
+                    end += 2
+                if data[end:end + 2] != b"\0\0":
+                    raise AgentError("shortcuts.vdf ends in the middle of an entry; not modifying it")
+                value = VdfWString(data[pos:end].decode("utf-16-le", "surrogatepass"))
+                pos = end + 2
             else:
                 raise AgentError(f"unsupported VDF value type {kind}; not modifying shortcuts.vdf")
             if key in out:
                 old_key = out._key(key)
+                if depth == 1 and name.casefold() == "shortcuts" and key.isdigit():
+                    # two entries with the same index (hand-written files, GitHub #696): Steam lists both; keep both
+                    key = str(max(int(k) for k in out if k.isdigit()) + 1)
                 # Older agents wrote lowercase twins of Steam's capitalized keys. Keep their position.
-                if key[:1].isupper() and not old_key[:1].isupper():
+                elif key[:1].isupper() and not old_key[:1].isupper():
                     out = VdfMap((key if k == old_key else k, v) for k, v in out.items())
             out[key] = value
+            if raw is not None and depth == 1 and name.casefold() == "shortcuts":
+                raw[id(value)] = (value, bytes([kind]) + data[start:pos])
 
-    root = node()
+    try:
+        root = node(0)
+    except (ValueError, IndexError, struct.error):  # cut short: no end of a string or a number
+        raise AgentError("shortcuts.vdf ends in the middle of an entry; not modifying it") from None
+    if raw is not None:  # only the entries of the map that stays (a duplicate top-level map replaces an earlier one)
+        kept = {id(v) for v in (root.get("shortcuts") or {}).values()} if isinstance(root.get("shortcuts"), dict) \
+            else set()
+        for k in [k for k in raw if k not in kept]:
+            del raw[k]
     if any(b != TYPE_END for b in data[pos:]):
         raise AgentError("unexpected trailing data in shortcuts.vdf; not modifying it")
     return root
 
 
+def vdf_value(value):
+    """(type, payload bytes) of one value as vdf_encode writes it."""
+    if isinstance(value, dict):
+        return TYPE_MAP, vdf_encode(value)
+    if isinstance(value, VdfWString):
+        return TYPE_WSTRING, value.encode("utf-16-le", "surrogatepass") + b"\0\0"
+    if isinstance(value, str):
+        return TYPE_STRING, value.encode("utf-8", "surrogateescape") + b"\0"
+    if isinstance(value, VdfFloat):
+        return TYPE_FLOAT, value.raw
+    if isinstance(value, float):
+        return TYPE_FLOAT, struct.pack("<f", value)
+    if isinstance(value, VdfInt):
+        fmt = VDF_FIXED[value.kind]
+        return value.kind, struct.pack(fmt, value & 0xFFFFFFFFFFFFFFFF if fmt == "<Q" else
+                                       value & 0xFFFFFFFF if fmt == "<I" else value)
+    return TYPE_INT, struct.pack("<I", value & 0xFFFFFFFF)
+
+
 def vdf_encode(obj):
     out = bytearray()
     for key, value in obj.items():
-        name = key.encode("utf-8", "surrogateescape") + b"\0"
-        if isinstance(value, dict):
-            out += bytes([TYPE_MAP]) + name + vdf_encode(value)
-        elif isinstance(value, str):
-            out += bytes([TYPE_STRING]) + name + value.encode("utf-8", "surrogateescape") + b"\0"
-        else:
-            out += bytes([TYPE_INT]) + name + struct.pack("<I", value & 0xFFFFFFFF)
+        kind, payload = vdf_value(value)
+        out += bytes([kind]) + key.encode("utf-8", "surrogateescape") + b"\0" + payload
     return bytes(out) + bytes([TYPE_END])
+
+
+def frameport_shortcut(entry):
+    """A shortcut FramePort made (its launcher on the Frame, or one of its tags)."""
+    if not isinstance(entry, dict):
+        return False
+    if str(entry.get("Exe") or "").startswith(f'"{ANCHORS}/'):
+        return True
+    tags = entry.get("tags")
+    return isinstance(tags, dict) and any(t in FRAMEPORT_TAGS for t in tags.values())
+
+
+def vdf_write_checked(vdf_path, raw, root, mine=()):
+    """Write shortcuts.vdf from root (decoded with raw=...), but only when every entry that this change doesn't own
+    (not in mine, not FramePort's) is still there and comes out byte for byte as it was read: a file FramePort can't
+    reproduce exactly (an unusual value, a duplicate key in a hand-written entry) stays untouched (GitHub #696).
+    A backup is kept first."""
+    entries = root.get("shortcuts") if isinstance(root.get("shortcuts"), dict) else {}
+    present = {id(v) for v in entries.values()}
+    owned = {id(v) for v in mine}
+    for ident, (value, original) in raw.items():
+        if ident in owned or frameport_shortcut(value):
+            continue
+        name = value.get("AppName", value.get("appname", "?")) if isinstance(value, dict) else "?"
+        if ident not in present:
+            raise AgentError(f"shortcuts.vdf: this change would drop the entry {name!r}; left unchanged")
+        kind, payload = vdf_value(value)
+        if bytes([kind]) + payload != original:
+            raise AgentError(f"shortcuts.vdf: the entry {name!r} can't be written back exactly; left unchanged "
+                             f"(a backup of the file is next to it as shortcuts.vdf.backup-*)")
+    data = vdf_encode(root)
+    if os.path.exists(vdf_path):
+        backup_vdf(vdf_path)
+    os.makedirs(os.path.dirname(vdf_path) or ".", exist_ok=True)
+    tmp = vdf_path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, vdf_path)
 
 
 def upsert_shortcut(vdf_path, exe, title, start_dir, icon="", tag="Quest on Frame", launch_options="", tags=None,
@@ -1281,7 +1401,8 @@ def upsert_shortcut(vdf_path, exe, title, start_dir, icon="", tag="Quest on Fram
     are merged with tags already on the shortcut, so ones set in Steam are kept. write=False: change nothing, return
     (appid, whether shortcuts.vdf would change)."""
     data = open(vdf_path, "rb").read() if os.path.exists(vdf_path) else b""
-    root = vdf_decode(data) if data else {"shortcuts": {}}
+    raw = {}
+    root = vdf_decode(data, raw) if data else {"shortcuts": {}}
     shortcuts = root.setdefault("shortcuts", {})
     # matched by Exe; a launcher many games share (Revive's injector on a PC) also by the game in its launch options,
     # or two Revive games overwrote each other's shortcut
@@ -1305,13 +1426,7 @@ def upsert_shortcut(vdf_path, exe, title, start_dir, icon="", tag="Quest on Fram
                  OpenVR=1 if openvr else 0, Devkit=0, DevkitGameID="", DevkitOverrideAppID=0, FlatpakAppID="")
     if not write:
         return ident, vdf_encode(root) != data
-    if data:
-        backup_vdf(vdf_path)
-    os.makedirs(os.path.dirname(vdf_path), exist_ok=True)
-    tmp = vdf_path + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(vdf_encode(root))
-    os.replace(tmp, vdf_path)
+    vdf_write_checked(vdf_path, raw, root, [entry])
     return ident
 
 
@@ -1322,7 +1437,8 @@ def prune_shortcuts(vdf_path, title, keep_exe, tag):
     if not os.path.exists(vdf_path):
         return []
     tags = (tag,) if isinstance(tag, str) else tuple(tag)  # one tag, or several (current + earlier names)
-    root = vdf_decode(open(vdf_path, "rb").read())
+    raw = {}
+    root = vdf_decode(open(vdf_path, "rb").read(), raw)
     sc = root.get("shortcuts", {})
 
     def stale(v):
@@ -1333,10 +1449,7 @@ def prune_shortcuts(vdf_path, title, keep_exe, tag):
         return []
     keep = [v for v in sc.values() if not stale(v)]
     root["shortcuts"] = {str(i): v for i, v in enumerate(keep)}
-    backup_vdf(vdf_path)
-    with open(vdf_path + ".tmp", "wb") as f:
-        f.write(vdf_encode(root))
-    os.replace(vdf_path + ".tmp", vdf_path)
+    vdf_write_checked(vdf_path, raw, root, [v for v in sc.values() if stale(v)])
     return removed
 
 
@@ -1388,16 +1501,14 @@ def grid_files(grid, appid):
 def remove_shortcut(vdf_path, exe):
     if not os.path.exists(vdf_path):
         return False
-    root = vdf_decode(open(vdf_path, "rb").read())
+    raw = {}
+    root = vdf_decode(open(vdf_path, "rb").read(), raw)
     sc = root.get("shortcuts", {})
     keep = [v for v in sc.values() if not (isinstance(v, dict) and v.get("Exe") == exe)]
     if len(keep) == len(sc):
         return False
     root["shortcuts"] = {str(i): v for i, v in enumerate(keep)}
-    backup_vdf(vdf_path)
-    with open(vdf_path + ".tmp", "wb") as f:
-        f.write(vdf_encode(root))
-    os.replace(vdf_path + ".tmp", vdf_path)
+    vdf_write_checked(vdf_path, raw, root, [v for v in sc.values() if not any(v is k for k in keep)])
     return True
 
 
@@ -1485,6 +1596,7 @@ def consume_pending(applied):
         pending = pending_library()
         pending["packages"] = [p for p in pending["packages"] if p not in applied["packages"]]
         pending["remove"] = [r for r in pending["remove"] if r not in applied["remove"]]
+        pending.pop("attempts", None)  # what is left was journaled after this run: it gets its own tries
         if not pending["packages"] and not pending["remove"]:
             pending = {"packages": [], "remove": []}
         _write_json(PENDING_FILE, pending)
@@ -1638,6 +1750,9 @@ def cmd_library_pending(args):
         return result
 
 
+PENDING_MAX_ATTEMPTS = 3  # Steam starts a failing library update is tried at
+
+
 def cmd_library_pending_verify(args):
     os.makedirs(os.path.dirname(STATUS_FILE), exist_ok=True)
     with open(STATUS_FILE + ".lock", "w") as lock:
@@ -1658,6 +1773,22 @@ def cmd_library_pending_verify(args):
         if not result["errors"]:
             consume_pending(pending)
             drop_library_hooks_if_idle()
+        else:
+            # GitHub #696: a journal whose update keeps failing ran again at every Steam start. After
+            # PENDING_MAX_ATTEMPTS starts it is dropped; the errors stay in shortcuts-status.json.
+            with pending_lock():
+                current = pending_library()
+                current["attempts"] = int(current.get("attempts") or 0) + 1 \
+                    if isinstance(current.get("attempts"), int) else 1
+                result["attempts"] = current["attempts"]
+                _write_json(PENDING_FILE, current)
+            if result["attempts"] >= PENDING_MAX_ATTEMPTS:
+                consume_pending(pending)
+                result["state"] = "failed"
+                result["gave_up"] = {"packages": pending["packages"], "remove": pending["remove"]}
+                result["errors"].append(f"Steam library update dropped after {result['attempts']} Steam starts "
+                                        "that failed; the library entries above were not changed")
+                drop_library_hooks_if_idle()
         _write_json(STATUS_FILE, result)
         return result
 
