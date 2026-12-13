@@ -2710,6 +2710,15 @@ XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(XrInstance instance, const 
     if (!next_gipa) return XR_ERROR_INITIALIZATION_FAILED;
     if (!name || !function) return XR_ERROR_VALIDATION_FAILURE;
 #define HOOK(fn) if (!strcmp(name, #fn)) { *function = (PFN_xrVoidFunction)fn; return XR_SUCCESS; }
+    // An app that looks up xrGetInstanceProcAddr itself (flycast, GitHub #663) gets this one. OVRPort's dispatcher
+    // passes every lookup to us, and for this name it keeps our answer as its next xrGetInstanceProcAddr: the loader's
+    // own would send every later lookup past FrameBridge (no unorm_formats / perf_settings_emul hooks).
+    if (!strcmp(name, "xrGetInstanceProcAddr")) {
+        static int logged;
+        if (!logged++) LOG("xrGetInstanceProcAddr looked up by name: FrameBridge's (later lookups keep its hooks)");
+        *function = (PFN_xrVoidFunction)xrGetInstanceProcAddr;
+        return XR_SUCCESS;
+    }
     if (!strcmp(name, "xrConvertTimespecTimeToTimeKHR") || !strcmp(name, "xrConvertTimeToTimespecTimeKHR")) {
         PFN_xrVoidFunction real = NULL;
         next_gipa(instance, name, &real);

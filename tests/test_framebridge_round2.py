@@ -551,6 +551,16 @@ def test_hooks_are_wired():
     assert "haptic_summary_note(info, feedback);" in SRC and "hook_stop_haptics" in SRC
 
 
+def test_gipa_looked_up_by_name_stays_framebridge():
+    # GitHub #663: OVRPort's dispatcher keeps the answer for "xrGetInstanceProcAddr" as its next lookup function, so
+    # FrameBridge must answer with its own before any other hook or the next loader's (else every later lookup skips
+    # FrameBridge's per-game hooks)
+    gipa = SRC.index("XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(XrInstance instance")
+    self_lookup = SRC.index('if (!strcmp(name, "xrGetInstanceProcAddr")) {', gipa)
+    assert self_lookup < SRC.index("passthrough_emulation(name)", gipa)
+    assert "*function = (PFN_xrVoidFunction)xrGetInstanceProcAddr;" in SRC[self_lookup:self_lookup + 400]
+
+
 def test_lambda1vr_catalog_turns_the_eye_fix_on():
     entry = yaml.safe_load((ROOT / "catalog/games/com.drbeef.lambda1vr.yaml").read_text())
     assert entry["adapter"]["eye_pose_fix"] == 1
