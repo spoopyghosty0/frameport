@@ -70,9 +70,10 @@ IL2CPP_METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 #     frame.horizon_platform_stub, GitHub #511) (2026-11)
 # 31: obb_mount (the game mounts its OBBs as disk images through StorageManager.mountObb, which Lepton can't:
 #     frame.obb_mount_emul, GitHub #308) (2026-11)
-# 32: unity_color_space (PlayerSettings.m_ActiveColorSpace; Gamma + GLES offers adapter.gl_gamma_space, PR #534)
-#     (2026-12)
-ANALYSIS_VERSION = 31  # (cortopia_org_id's TMNT layout, GitHub #422, needed no re-analysis: see the patch)
+# 32: unity_color_space (PlayerSettings.m_ActiveColorSpace; Gamma + GLES offers adapter.gl_gamma_space, PR #534),
+#     has_info_category per component (GitHub #545), google_vr never for OpenXR apps (GitHub #728), document_picker
+#     (the app opens Android's document picker: device.text_input_window, GitHub #620) (2026-12)
+ANALYSIS_VERSION = 32
 
 
 # Android versions by API level (for messages); the Frame's Lepton container runs Android 11 (API 30)
@@ -354,6 +355,9 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
         media_codec = any(m in d for d in dexes for m in MEDIA_CODEC_MARKERS) or "libvlc.so" in libs
         # Google VR's Java side (GvrLayout / GvrView, the Cardboard SDK): a Daydream / Cardboard app (google_vr)
         gvr_java = any(m in d for d in dexes for m in GVR_DEX_MARKERS)
+        # Android's document / folder picker (Storage Access Framework, e.g. VBoy Color's ROM folder): a 2D window
+        # that headless VR apps never show (device.text_input_window, GitHub #620)
+        document_picker = any(b"android.intent.action.OPEN_DOCUMENT" in d for d in dexes)
         from ..patches.frame.obb_mount import handler_classes
         from ..patches.frame.unity_mic_ring import record_ring
 
@@ -511,6 +515,7 @@ def analyze(path: Path, deep: bool = True, data_bytes: int | None = None) -> Ana
             # (frame.cortopia_org_id, GitHub #360)
             "cortopia_org_id": cortopia_org_id(il2cpp_meta),
             "sdl_java": sdl_java,
+            "document_picker": document_picker,
             "godot_clipboard": godot_clipboard,
             "vivox_api31": vivox_api31,
             "photon_voice_api31": photon_voice_api31,

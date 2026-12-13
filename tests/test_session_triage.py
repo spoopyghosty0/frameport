@@ -312,3 +312,32 @@ def test_session_projection_frames_without_pacing():
     finding = next(f for f in result["findings"] if f["id"] == "frames-stopped")
     assert finding["severity"] == "info"
     assert finding in session.shown_findings(result)
+
+
+def test_document_picker_headless_suggests_the_android_window():
+    """GitHub #620 (VBoy Color): the app waits in Android's folder picker, which a headless VR app never shows."""
+    log = ("11-10 21:36:10.904   220  1114 I ActivityTaskManager: START u0 {act=android.intent.action."
+           "OPEN_DOCUMENT_TREE flg=0x43 cmp=com.android.documentsui/.picker.PickActivity} from uid 10014\n")
+    f = next(f for f in triage(log, "RUNNING").findings if f.id == "document-picker-headless")
+    assert f.suggest == ["device.text_input_window"]
+    assert any(x.id == "document-picker-headless" for x in triage(
+        log.replace("OPEN_DOCUMENT_TREE", "OPEN_DOCUMENT"), "RUNNING").findings)
+    assert not any(x.id == "document-picker-headless" for x in triage(
+        log.replace("OPEN_DOCUMENT_TREE", "VIEW"), "RUNNING").findings)
+    # offered for an OpenXR app whose code opens the picker (analysis document_picker), unless already on
+    add_game(libs=("libopenxr_loader.so", "libvboycolor.so"))
+    library.update_game(PKG, lambda e: e["analysis"].update(vr_kind="openxr", extra={"document_picker": True}))
+    assert pipeline.useful_suggestions(PKG, f.suggest) == f.suggest
+    pipeline.apply_suggestions(PKG, f.suggest)
+    assert pipeline.useful_suggestions(PKG, f.suggest) == []
+
+
+def test_document_picker_is_offered_but_not_turned_on():
+    from frameport.patches.base import get
+    from frameport.patches.settings import TextInputWindow  # noqa: F401 (registers it)
+
+    add_game()
+    library.update_game(PKG, lambda e: e["analysis"].update(vr_kind="openxr", extra={"document_picker": True}))
+    a = library.analysis_from_dict(library.game(PKG)["analysis"])
+    p = get("device.text_input_window")
+    assert p.applies(a) and p.detect(a).recommended is False

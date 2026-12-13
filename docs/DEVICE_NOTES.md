@@ -398,8 +398,9 @@ blocks gdb/eu-stack/debuggerd) — see PLAYBOOK "Debugging techniques". QuestCra
 `files/runtimes/JRE` (Pojlib Installer); on the Frame it was missing (unpacked by hand, unverified). WiiCompiled: its launcher shows
 (lepton-show-flatscreen) but imports .wcgame files through Android's document picker (OPEN_DOCUMENT), which Lepton
 lacks (ActivityNotFoundException) → imported by hand: libmain.so + game.json → internal files/game/<profile>,
-DATA/ → external files/WiiCompiledOpenXRVR/DATA, MOD/ → .../RetroRewind6 (decompiled with jadx). Lepton has no
-picker at all: a FramePort fix would be an injected picker activity. Generated cover/banner art used to suppress the
+DATA/ → external files/WiiCompiledOpenXRVR/DATA, MOD/ → .../RetroRewind6 (decompiled with jadx). (Outdated since:
+Lepton's image now has DocumentsUI; VBoy Color's OPEN_DOCUMENT_TREE opened `com.android.documentsui/.picker.PickActivity`
+headless, GitHub #620 → triage `document-picker-headless`, shown with device.text_input_window; not device-verified.) Generated cover/banner art used to suppress the
 Steam placeholder set (no Steam art at all) → fixed in artwork/steam.py.
 
 ## Steam library failures and the devkit fallback (GitHub #21/#30/#41/#42)

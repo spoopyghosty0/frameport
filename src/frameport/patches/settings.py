@@ -1350,7 +1350,7 @@ class TextInputWindow(Patch):
     def applies(self, a):
         extra = a.extra or {}
         return a.vr_kind != "none" and bool(extra.get("text_fields") or extra.get("vr_activity")
-                                            or hybrid_panel(extra))
+                                            or hybrid_panel(extra) or extra.get("document_picker"))
 
     def detect(self, a):
         if not self.applies(a):
@@ -1363,6 +1363,11 @@ class TextInputWindow(Patch):
         if hybrid_panel(a.extra or {}):  # GitHub #484 (YouTube VR): the 2D panel ran headless, nothing was shown
             return Suggestion(True, "Hybrid app (oculus.software.vr.app.hybrid): it starts as a 2D panel, which "
                                     "is only seen in a shown Android window.")
+        if not (a.extra or {}).get("text_fields"):
+            # only Android's document picker (GitHub #620): offered (Customize, triage document-picker-headless), not
+            # turned on: many apps open the picker only on demand
+            return Suggestion(False, "The app can open Android's file or folder picker, which is only seen in a "
+                                     "shown Android window.")
         return Suggestion(True, "App with text fields: key presses only reach a shown Android window.")
 
     def install(self, ctx: InstallContext) -> None:

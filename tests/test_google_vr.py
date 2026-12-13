@@ -128,3 +128,12 @@ def test_openxr_apk_with_daydream_category(tmp_path):
     m = _manifest(categories=[detect.DAYDREAM_CATEGORY, detect.DAYDREAM_CATEGORY])
     a = detect.analyze(_apk(tmp_path, m, ("libmain.so", "libopenxr_loader.so"), abi="arm64-v8a"))
     assert a.vr_kind == "openxr" and a.extra["google_vr"] == "" and engine.google_vr_note(a) is None
+
+
+def test_document_picker_from_dex(tmp_path):
+    """GitHub #620: an app whose code opens Android's document picker (analysis document_picker)."""
+    dex = b"dex\n035\0...android.intent.action.OPEN_DOCUMENT_TREE..."
+    a = detect.analyze(_apk(tmp_path, _manifest(), ("libmain.so", "libopenxr_loader.so"), dex=dex))
+    assert a.extra["document_picker"] is True
+    (tmp_path / "game.apk").unlink()
+    assert detect.analyze(_apk(tmp_path, _manifest(), ("libmain.so",))).extra["document_picker"] is False

@@ -99,6 +99,12 @@ signatures:
     diagnosis: The game checks the headset model against its own list of supported headsets, and the model FramePort reports (Quest 3 by default) isn't on it, so it stops with "No valid platforms found". Choose Quest 2 under Headset model (game page > Customize) and rebuild (Update on Frame).
     suggest: [device.headset_model=quest2]
     min_app: '1.4.3'
+  - id: document-picker-headless
+    # the app opens Android's file/folder picker (Storage Access Framework), e.g. VBoy Color's ROM folder (GitHub #620)
+    pattern: 'START u0 \{act=android\.intent\.action\.OPEN_DOCUMENT(?:_TREE)?\b[^\r\n]*cmp=com\.android\.documentsui/'
+    severity: error
+    diagnosis: The app opened Android's file or folder picker (e.g. to choose a ROM or media folder) and waits for a choice. Lepton runs VR apps without their Android window, so the picker is never seen. Turn on "Show the app's Android window" (game page > Customize), Update on Frame and start the app; pick the folder in that window (open the Steam dashboard if it isn't in front of you).
+    suggest: [device.text_input_window]
   - id: meta-asset-status-error
     pattern: 'Asset status error\s+\(code 100\)'
     severity: error
