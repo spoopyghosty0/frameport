@@ -48,6 +48,12 @@ SETTINGS = [
     ("strip_color_bias", "int", 0, "Drop layer color fades",
      "Removes the color scale/bias (XR_KHR_composition_layer_color_scale_bias) from the game's layers, so the runtime "
      "doesn't apply it (diagnostics). Fades done this way no longer show."),
+    ("color_fade_drop", "int", 1, "Hide faded-out overlays",
+     "The Frame's runtime ignores layer colour fades (XR_KHR_composition_layer_color_scale_bias). A game that hides a "
+     "panel, loading spinner or 360° layer by fading it out instead of removing it left it on screen (for example "
+     "Arken Age's loading spinner stuck in the level, GitHub #686). FrameBridge leaves out quad, cylinder, equirect "
+     "and cube layers whose fade makes them invisible, as a Quest shows them; partly faded layers still show at full "
+     "strength."),
     ("fade_quad", "int", 0, "Draw fades over the picture",
      "Games that fade to black by dimming their picture with a layer color scale (XR_KHR_composition_layer_color_"
      "scale_bias, for example Batman: Arkham Shadow's loading screens) can show the level loading instead of black on "
@@ -101,7 +107,7 @@ SETTINGS = [
      "With emulated passthrough, honours the eye layer's XR_FB_composition_layer_alpha_blend, which the Frame's "
      "runtime ignores: Unreal games keep inverted alpha and ask for inverse blending, so the room showed where the "
      "game drew and black where it should show the room (for example Star Wars: Beyond Victory). The alpha is "
-     "inverted in the game's image before it is composited (Vulkan)."),
+     "inverted in the game's image before it is composited (Vulkan and OpenGL ES)."),
     ("flip_emul", "int", 1, "Emulate flipped quads",
      "Shows quads flagged XrCompositionLayerImageLayoutFB VERTICAL_FLIP as upside-down copies, refreshed every frame "
      "(Vulkan). Fixes UI panels and text that show upside down (for example Assassin's Creed Nexus)."),
@@ -259,7 +265,16 @@ SETTINGS = [
      "for plain 8-bit RGBA find none and show a flat window instead of VR (for example flycast: \"XR: no RGBA8 "
      "swapchain format\", GitHub #400). Lists GL_RGBA8 (Vulkan: R8G8B8A8_UNORM / B8G8R8A8_UNORM) after the runtime's "
      "own formats, so apps that take the first format keep sRGB; such a swapchain is created in its sRGB twin "
-     "(swapchain_fix), so an app that writes gamma-encoded colours can look brighter. Needs swapchain_fix."),
+     "(swapchain_fix), so an app that writes gamma-encoded colours can look brighter (OpenGL ES: srgb_twin_linear). "
+     "Needs swapchain_fix."),
+    ("srgb_twin_linear", "int", 0, "Fix washed-out colours (OpenGL ES, RGBA8)",
+     "The Frame's runtime refuses plain GL_RGBA8 eye images, so swapchain_fix creates them as GL_SRGB8_ALPHA8. A game "
+     "that asked for RGBA8 writes gamma-encoded colours (Unity in Gamma colour space, for example Audica, GitHub "
+     "#603), which OpenGL ES then encodes a second time: colours look washed out. Turns sRGB write off "
+     "(GL_EXT_sRGB_write_control) in the game's GL context while it renders, and back on around FrameBridge's and the "
+     "runtime's own GL work. Only after an RGBA8 swapchain was created as sRGB, never when the game also asks for sRGB "
+     "swapchains itself, and it stands down if the game turns sRGB write on itself. A game that renders into sRGB "
+     "textures of its own in the same context would look darker: per game."),
     ("eye_pose_fix", "int", 0, "Per-eye poses for one-pose games",
      "For games that submit both eyes' pictures with the same (head) pose although each eye was rendered from its "
      "own position: the compositor then shifts both pictures towards the middle (wrong depth, eye strain; for "
@@ -431,6 +446,9 @@ UI: dict[str, dict] = {
     "focus_hold_ms": dict(group="screens", level="advanced", label="Ignore focus dips up to", depends="focus_hold",
                           help="Longer for headsets that briefly think they're off your head.",
                           control=("slider", 500.0, 3000.0, 100.0, "{:.0f} ms")),
+    "color_fade_drop": dict(group="screens", level="advanced", label="Hide faded-out overlays",
+                            help="Hides menus or loading icons the game has faded out, which otherwise stay on screen "
+                                 "(for example Arken Age's loading spinner). Leave it on.", control=("switch",)),
     "fade_quad": dict(group="picture", level="advanced", label="Draw fades over the picture",
                       help="For games whose fades to black don't show, so you see the level loading (for example "
                            "Batman: Arkham Shadow).", control=("switch",)),
@@ -597,6 +615,9 @@ UI: dict[str, dict] = {
     "wait_balance": dict(group="troubleshooting", level="advanced", label="Unstick games at their logo",
                 help="Stops games from hanging at their logo because they wait for a new frame without finishing "
                      "the last one (for example FNaF Help Wanted). Leave it on.", control=("switch",)),
+    "srgb_twin_linear": dict(group="picture", level="advanced", label="Fix washed-out colours (OpenGL ES)",
+                help="For OpenGL ES games whose colours look pale or washed out (for example Audica). "
+                     "Colours can turn too dark in games that don't need it.", control=("switch",)),
     "eye_pose_fix": dict(group="picture", level="advanced", label="Fix eyes looking cross-eyed",
                 help="For games whose 3D looks wrong or strains the eyes because they send both eyes' pictures "
                      "from the middle of the head (for example Lambda1VR).", control=("switch",)),
@@ -776,6 +797,7 @@ class AdapterSetting(Patch):
             "mutable_fix": ap.is_vulkan,
             "swapchain_fix": ap.is_gles,
             "gl_state_guard": ap.may_be_gles,
+            "srgb_twin_linear": ap.may_be_gles,
             "unorm_formats": lambda a: a.xr == "OpenXR",
             "perf_settings_emul": lambda a: a.xr == "OpenXR" or "libOVRPlugin.so" in a.libs,
             "gl_hide_multiview": lambda a: a.direct_vrapi and ap.is_gles(a),

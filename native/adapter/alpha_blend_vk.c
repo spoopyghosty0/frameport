@@ -217,7 +217,7 @@ static void ab_on_destroy(XrSwapchain swapchain) {
 // Inverts the alpha of one projection view's rectangle in the image the app last acquired from its swapchain
 // (Vulkan; once per acquire). Returns 1 when done or already done for this image, 0 when it couldn't be done.
 static int ab_invert_view(const XrSwapchainSubImage *sub) {
-    if (!vk.device) return 0;  // not a Vulkan session
+    if (!vk.device) return abgl_invert_view(sub);  // an OpenGL ES session (alpha_blend_gl.c)
     int ok = 0;
     pthread_mutex_lock(&flip_lock);
     tracked_swapchain *t = find_tracked(sub->swapchain, 0);
@@ -294,7 +294,7 @@ static int alpha_blend_apply(const XrCompositionLayerProjection *p) {
     for (uint32_t v = 0; v < p->viewCount && v < 2; ++v) done &= ab_invert_view(&p->views[v].subImage);
     if (!done) {
         static int warned;
-        if (!warned++) LOG("alpha_blend: inverse alpha asked for, but the image couldn't be changed (not Vulkan?)");
+        if (!warned++) LOG("alpha_blend: inverse alpha asked for, but the image couldn't be changed");
         return 0;
     }
     return inverse ? 1 : 2;

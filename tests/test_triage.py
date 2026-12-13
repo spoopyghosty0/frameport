@@ -803,10 +803,26 @@ def test_engine_library_not_installed():
 
 def test_mruk_unrecognized_labels_are_a_framebridge_label_count():
     # GitHub #513: the terminator counted in bufferCountOutput made MRUK reject every label
-    old = ("09-28 17:39:06.000  1147  1174 I FrameBridge: scene: labels of entity 1: FLOOR -> \"FLOOR\" (app's labels: "
-           "DESK,FLOOR, flags 0x6)\n09-28 17:39:06.100  1147  1174 W Unity   : MRUK Shared: Unrecognized label: FLOOR\n")
+    old = ("09-28 17:39:06.000  1147  1174 I FrameBridge: scene: labels of entity 1: FLOOR -> \"FLOOR\" (app's "
+           "labels: DESK,FLOOR, flags 0x6)\n"
+           "09-28 17:39:06.100  1147  1174 W Unity   : MRUK Shared: Unrecognized label: FLOOR\n")
     finding = next(f for f in triage(LOG_OK + old, "RUNNING", "com.example.game").findings
                    if f.id == "mruk-unrecognized-label")
     assert finding.suggest == ["frame.adapter"]
     fixed = old.replace('"FLOOR" (app', '"FLOOR" (5 bytes; app')
-    assert "mruk-unrecognized-label" not in {f.id for f in triage(LOG_OK + fixed, "RUNNING", "com.example.game").findings}
+    ids = {f.id for f in triage(LOG_OK + fixed, "RUNNING", "com.example.game").findings}
+    assert "mruk-unrecognized-label" not in ids
+
+
+def test_gles_rgba8_eye_swapchain_points_at_srgb_twin_linear():
+    # GitHub #603 / #747: GL_RGBA8 eye swapchain refused, created as GL_SRGB8_ALPHA8 (colours encoded twice)
+    log = ("09-28 17:39:06.000  1147  1174 I FrameBridge: xrCreateSwapchain 1728x1728 format=32856 samples=1 array=2 "
+           "faces=1 usage=0x21 flags=0x0 mips=1 next=0 result=-26 handle=0x0\n")
+    finding = next(f for f in triage(LOG_OK + log, "RUNNING", "com.example.game").findings
+                   if f.id == "gles-rgba8-srgb-twin")
+    assert finding.severity == "info" and finding.suggest == ["adapter.srgb_twin_linear"]
+    probe = log.replace("1728x1728", "1x1")  # Unity's 1x1 probe swapchain is no eye picture
+    assert "gles-rgba8-srgb-twin" not in {f.id for f in triage(LOG_OK + probe, "RUNNING", "com.example.game").findings}
+    on = log + ("09-28 17:39:07.000  1147  1174 I FrameBridge: srgb_twin_linear: sRGB write off in the game's GL "
+                "context 0x1\n")
+    assert "gles-rgba8-srgb-twin" not in {f.id for f in triage(LOG_OK + on, "RUNNING", "com.example.game").findings}

@@ -17,6 +17,9 @@ typedef struct {
     VkDevice device;
     VkImage image;
     VkDeviceMemory memory;
+    int diag_logs;            // cube_diag: lines logged for this stand-in
+    int64_t diag_next;        // earliest next read (CLOCK_MONOTONIC ns)
+    uint32_t diag_hash;       // what the last logged read found
 } standin_swapchain;
 static standin_swapchain standins[STANDIN_MAX];
 static pthread_mutex_t standin_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -393,17 +396,139 @@ static XRAPI_ATTR XrResult XRAPI_CALL cube_end_session(XrSession session) {
     return end ? end(session) : XR_ERROR_FUNCTION_UNSUPPORTED;
 }
 
+// The frame's other cube layer for the opposite eye (a per-eye pair, e.g. SUPERHOT's two 2x2 cubes, #747), or NULL.
+static const XrCompositionLayerCubeKHR *cube_other_eye(const XrFrameEndInfo *info, const XrCompositionLayerCubeKHR *c,
+                                                       XrEyeVisibility eye) {
+    for (uint32_t i = 0; i < info->layerCount; ++i) {
+        const XrCompositionLayerCubeKHR *o = (const void *)info->layers[i];
+        if (o && o != c && o->type == XR_TYPE_COMPOSITION_LAYER_CUBE_KHR && o->eyeVisibility == eye &&
+            is_standin(o->swapchain)) return o;
+    }
+    return NULL;
+}
+
+// cube_diag (#747): what a cube layer the runtime can't show contains and where it sits in the frame. Logged at its
+// first submission and then when the read finds something else (at most every 2 s, 8 lines per stand-in): the
+// layer's index and the projection layers before/after it, flags, eye, orientation, colour scale/bias, the
+// stand-in's size/format, and texels of each face (every texel of a face up to 2x2, else its centre and two
+// corners; RGBA8 formats on GLES only). Read back on the app's GL context in xrEndFrame; the app's read framebuffer,
+// pack buffer and pack alignment are restored and FrameBridge's GL errors cleared.
+static void cube_diag(const XrFrameEndInfo *info, uint32_t at) {
+    const XrCompositionLayerCubeKHR *c = (const void *)info->layers[at];
+    int slot = standin_find(c->swapchain);
+    if (slot < 0) return;
+    standin_swapchain *s = &standins[slot];
+    if (s->diag_logs >= 8) return;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    int64_t t = (int64_t)now.tv_sec * 1000000000ll + now.tv_nsec;
+    if (s->diag_logs && t < s->diag_next) return;
+    s->diag_next = t + 2000000000ll;
+    int before = 0, after = 0;
+    for (uint32_t i = 0; i < info->layerCount; ++i)
+        if (info->layers[i] && info->layers[i]->type == XR_TYPE_COMPOSITION_LAYER_PROJECTION) {
+            if (i < at) ++before; else ++after;
+        }
+    char scale[96] = "none";
+    for (const XrBaseInStructure *n = (const XrBaseInStructure *)c->next; n; n = n->next)
+        if (n->type == XR_TYPE_COMPOSITION_LAYER_COLOR_SCALE_BIAS_KHR) {
+            const XrCompositionLayerColorScaleBiasKHR *cb = (const void *)n;
+            snprintf(scale, sizeof(scale), "%.2f,%.2f,%.2f,%.2f + %.2f,%.2f,%.2f,%.2f", cb->colorScale.r,
+                     cb->colorScale.g, cb->colorScale.b, cb->colorScale.a, cb->colorBias.r, cb->colorBias.g,
+                     cb->colorBias.b, cb->colorBias.a);
+        }
+    char texels[640] = "";
+    size_t used = 0;
+    uint32_t hash = 2166136261u;
+    int rgba8 = s->info.format == 0x8C43 || s->info.format == 0x8058;  // GL_SRGB8_ALPHA8, GL_RGBA8
+    static void (*read_pixels)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *);
+    static void (*pixel_store)(GLenum, GLint);
+    static void (*bind_buffer)(GLenum, GLuint);
+    if (!read_pixels) {
+        void *gl = dlopen("libGLESv3.so", RTLD_NOW | RTLD_NOLOAD);
+        if (gl) {
+            pixel_store = (void (*)(GLenum, GLint))dlsym(gl, "glPixelStorei");
+            bind_buffer = (void (*)(GLenum, GLuint))dlsym(gl, "glBindBuffer");
+            read_pixels = (void (*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *))dlsym(gl, "glReadPixels");
+        }
+    }
+    if (s->image) snprintf(texels, sizeof(texels), " (Vulkan stand-in: not read)");
+    else if (!rgba8) snprintf(texels, sizeof(texels), " (format not read)");
+    else if (!read_pixels || !pixel_store || !bind_buffer || !p_eglGetCurrentContext ||
+             p_eglGetCurrentContext() == EGL_NO_CONTEXT) snprintf(texels, sizeof(texels), " (no GL context: not read)");
+    else {
+        static const char *const names[6] = {"+X", "-X", "+Y", "-Y", "+Z", "-Z"};
+        GLint read_fb = 0, pack_buffer = 0, pack_alignment = 4;
+        p_glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fb);
+        p_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack_buffer);
+        p_glGetIntegerv(GL_PACK_ALIGNMENT, &pack_alignment);
+        bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
+        pixel_store(GL_PACK_ALIGNMENT, 1);
+        GLuint fb = 0;
+        p_glGenFramebuffers(1, &fb);
+        p_glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
+        int w = (int)s->info.width, h = (int)s->info.height;
+        int xs[4], ys[4], points = 0;
+        if (w <= 2 && h <= 2) {
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) xs[points] = x, ys[points++] = y;
+        } else {
+            xs[0] = w / 2, ys[0] = h / 2, xs[1] = 0, ys[1] = 0, xs[2] = w - 1, ys[2] = h - 1, points = 3;
+        }
+        for (int f = 0; f < 6; ++f) {
+            p_glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + f,
+                                     s->tex, 0);
+            int complete = p_glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            used += (size_t)snprintf(texels + used, sizeof(texels) - used, " %s", names[f]);
+            for (int k = 0; k < points && used < sizeof(texels) - 24; ++k) {
+                unsigned char p[4] = {0, 0, 0, 0};
+                if (complete) read_pixels(xs[k], ys[k], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
+                for (int b = 0; b < 4; ++b) hash = (hash ^ p[b]) * 16777619u;
+                used += (size_t)snprintf(texels + used, sizeof(texels) - used, complete ? " %u,%u,%u,%u" : " ?",
+                                         p[0], p[1], p[2], p[3]);
+            }
+        }
+        p_glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fb);
+        p_glDeleteFramebuffers(1, &fb);
+        pixel_store(GL_PACK_ALIGNMENT, pack_alignment);
+        bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack_buffer);
+        for (int i = 0; i < 8 && p_glGetError() != GL_NO_ERROR; ++i) {}
+    }
+    hash ^= (uint32_t)(before * 31 + after) ^ (uint32_t)c->layerFlags << 8 ^ (uint32_t)c->eyeVisibility << 16;
+    for (const char *p = scale; *p; ++p) hash = (hash ^ (unsigned char)*p) * 16777619u;
+    if (s->diag_logs && hash == s->diag_hash) return;
+    s->diag_hash = hash;
+    ++s->diag_logs;
+    LOG("cube_diag: layer %u of %u (projections before %d, after %d) swapchain=%p %ux%u format=%lld mips=%u "
+        "flags=0x%llx eye=%d array=%u orientation=%.2f,%.2f,%.2f,%.2f colour scale+bias %s; faces (centre, corners or "
+        "every texel):%s", at, info->layerCount, before, after, (void *)(uintptr_t)c->swapchain, s->info.width,
+        s->info.height, (long long)s->info.format, s->info.mipCount, (unsigned long long)c->layerFlags,
+        (int)c->eyeVisibility, c->imageArrayIndex, c->orientation.x, c->orientation.y, c->orientation.z,
+        c->orientation.w, scale, texels);
+}
+
+// Returns 1 with six quads in out, -1 for a layer to leave out because another layer shows it (the right eye of a
+// per-eye pair), 0 when the cube can't be drawn (the caller drops it).
 static int cube_layer_quads(XrSession session, const XrFrameEndInfo *info, uint32_t at, XrCompositionLayerQuad *out) {
     const XrCompositionLayerCubeKHR *c = (const void *)info->layers[at];
     int slot = standin_find(c->swapchain);
     if (slot < 0 || c->imageArrayIndex != 0) return 0;
-    // Quads always cover projections on Frame, including alpha projections. Conservatively skip any mixed frame.
-    for (uint32_t i = 0; i < info->layerCount; ++i)
+    // The Frame draws quads above every projection layer. A cube submitted after the projection layers is an overlay
+    // (it covers the scene on a Quest as well) and is drawn as quads; one that a later projection layer should cover
+    // (a skybox under the scene) is skipped, since its quads would hide the scene. Until #747 every cube in a frame
+    // with a projection was skipped, also the overlays above it.
+    for (uint32_t i = at + 1; i < info->layerCount; ++i)
         if (info->layers[i] && (info->layers[i]->type == XR_TYPE_COMPOSITION_LAYER_PROJECTION)) {
             static int logged;
-            if (!logged++) LOG("cube_quads: skipping cube with projection; preserving scene visibility");
+            if (!logged++) LOG("cube_quads: skipping a cube under a projection layer; preserving scene visibility");
             return 0;
         }
+    // A per-eye pair (LEFT + RIGHT) is shown as one cube to both eyes: the right one is left out, the left one is
+    // drawn with eyeVisibility BOTH (12 per-eye quads would crowd the runtime's 16-layer limit; at 50 m both eyes
+    // see the same picture anyway).
+    XrEyeVisibility eye = c->eyeVisibility;
+    if (eye == XR_EYE_VISIBILITY_RIGHT && cube_other_eye(info, c, XR_EYE_VISIBILITY_LEFT)) return -1;
+    if (eye == XR_EYE_VISIBILITY_LEFT && cube_other_eye(info, c, XR_EYE_VISIBILITY_RIGHT)) eye = XR_EYE_VISIBILITY_BOTH;
     standin_swapchain *s = &standins[slot];
     if (s->session != session || !cube_outputs_create(session, s)) return 0;
     PFN_xrAcquireSwapchainImage acquire = (PFN_xrAcquireSwapchainImage)lookup(active_instance, "xrAcquireSwapchainImage");
@@ -444,7 +569,7 @@ static int cube_layer_quads(XrSession session, const XrFrameEndInfo *info, uint3
             (views[0].pose.position.z + views[1].pose.position.z) / 2};
     for (int f = 0; f < 6; ++f) {
         out[f] = (XrCompositionLayerQuad){XR_TYPE_COMPOSITION_LAYER_QUAD, NULL, c->layerFlags, c->space,
-            c->eyeVisibility, {cube_out->face[f], {{0, 0}, {(int32_t)s->info.width, (int32_t)s->info.height}}, s->slice},
+            eye, {cube_out->face[f], {{0, 0}, {(int32_t)s->info.width, (int32_t)s->info.height}}, s->slice},
             lm_cube_quad_pose(c->orientation, f, 50), {100, 100}};
         out[f].pose.position.x += centre.x;
         out[f].pose.position.y += centre.y;
@@ -452,7 +577,9 @@ static int cube_layer_quads(XrSession session, const XrFrameEndInfo *info, uint3
     }
     {
         static int logged;
-        if (!logged++) LOG("cube_quads: submitting cube as six quads (half-size=50m, mip=0)");
+        if (!logged++)
+            LOG("cube_quads: submitting cube as six quads (half-size=50m, mip=0, layer %u of %u, eye %d%s)", at,
+                info->layerCount, (int)eye, eye != c->eyeVisibility ? ": the per-eye pair shown to both eyes" : "");
     }
     return 1;
 fail:

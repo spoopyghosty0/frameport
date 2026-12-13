@@ -24,6 +24,11 @@
   "title": "Fix inside-out mixed reality",
   "group": "Game settings"
  },
+ "adapter.color_fade_drop": {
+  "anchor": "adapter-color_fade_drop",
+  "title": "Hide faded-out overlays",
+  "group": "Game settings"
+ },
  "adapter.controller_fix": {
   "anchor": "adapter-controller_fix",
   "title": "Use controllers",
@@ -342,6 +347,11 @@
  "adapter.space_warp_emul": {
   "anchor": "adapter-space_warp_emul",
   "title": "Provide space warp",
+  "group": "Game settings"
+ },
+ "adapter.srgb_twin_linear": {
+  "anchor": "adapter-srgb_twin_linear",
+  "title": "Fix washed-out colours (OpenGL ES)",
   "group": "Game settings"
  },
  "adapter.stable_local": {

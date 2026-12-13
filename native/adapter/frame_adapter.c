@@ -115,6 +115,9 @@ static int sw_enabled;                // the app enabled XR_FB_space_warp with s
 static int sw_runtime_has_extension;  // the runtime offers XR_FB_space_warp itself
 static uint32_t runtime_eye_width, runtime_eye_height;  // the runtime's recommended eye size (before scale)
 static int strip_color_bias = 0;
+// leave out quad/cylinder/equirect/cube layers a colour fade makes invisible: the Frame's runtime ignores the fade and
+// would show them (layer_rules.h, GitHub #686)
+static int color_fade_drop = 1;
 // fade_quad.c: draw colour-scale fades (fade to black) as a black quad over the picture; 2 = also remove the scale
 static int fade_quad = 0;
 static uint32_t runtime_max_layers = 16;  // XrSystemGraphicsProperties::maxLayerCount (the Frame: 16)
@@ -151,6 +154,7 @@ static int unorm_formats;  // list GL_RGBA8 / VK R8G8B8A8_UNORM after the runtim
 static int eye_pose_fix;   // both projection views with one (head) pose: each eye gets its own offset (eye_pose_fix.c)
 static int wait_balance = 1;  // close a waited frame nobody begins before the next xrWaitFrame (wait_balance.c)
 static int gl_state_guard = 1;  // GLES: keep the app's GL bindings across the runtime's calls (gl_state.c)
+static int srgb_twin_linear;  // GLES: sRGB write off while the game renders into sRGB twins of RGBA8 (srgb_twin.c)
 static int pose_consistency = 0;  // repeat xrLocateViews queries for one display time get the same poses (GitHub #8)  // clamp submitted image rects to their swapchain (SteamVR rejects a 1 px overrun)
 static int pose_time_fix;   // poses asked for at CLOCK_MONOTONIC "now" or far in the past: at XrTime "now" (pose_time.c)
 static int pose_debug;      // diagnostics: requested pose times vs the predicted display time (pose_time.c)
@@ -220,6 +224,7 @@ static void read_settings(const char *path) {
         if (sscanf(line, "hide_space_warp=%f", &value) == 1) hide_space_warp = value != 0;
         if (sscanf(line, "space_warp_emul=%f", &value) == 1) space_warp_emul = value != 0;
         if (sscanf(line, "strip_color_bias=%f", &value) == 1) strip_color_bias = (int)value;
+        if (sscanf(line, "color_fade_drop=%f", &value) == 1) color_fade_drop = value != 0;
         if (sscanf(line, "fade_quad=%f", &value) == 1) fade_quad = value > 0 ? (int)value : 0;
         if (sscanf(line, "frame_balance=%f", &value) == 1) frame_balance = value != 0;
         if (sscanf(line, "force_render=%f", &value) == 1) force_render = value != 0;
@@ -242,6 +247,7 @@ static void read_settings(const char *path) {
         if (sscanf(line, "eye_pose_fix=%f", &value) == 1) eye_pose_fix = value != 0;
         if (sscanf(line, "wait_balance=%f", &value) == 1) wait_balance = value != 0;
         if (sscanf(line, "gl_state_guard=%f", &value) == 1) gl_state_guard = value != 0;
+        if (sscanf(line, "srgb_twin_linear=%f", &value) == 1) srgb_twin_linear = value != 0;
         if (sscanf(line, "pose_consistency=%f", &value) == 1) pose_consistency = value != 0;
         if (sscanf(line, "pose_debug=%f", &value) == 1) pose_debug = value != 0;
         if (sscanf(line, "pose_time_fix=%f", &value) == 1) pose_time_fix = value != 0;
@@ -343,6 +349,8 @@ static void initialize(void) {
     }
     if (hide_space_warp) LOG("per-game: hide_space_warp=1 (XR_FB_space_warp hidden, space warp info removed)");
     if (strip_color_bias) LOG("per-game: strip_color_bias=%d (layer color scale/bias removed)", strip_color_bias);
+    if (srgb_twin_linear) LOG("per-game: srgb_twin_linear=1 (GLES: sRGB write off for games that asked for RGBA8)");
+    if (!color_fade_drop) LOG("per-game: color_fade_drop=0 (layers a colour fade hides are submitted)");
     if (fade_quad) LOG("per-game: fade_quad=%d (colour-scale fades drawn as a black quad%s)", fade_quad,
                        fade_quad > 1 ? "; the layer's own scale removed" : "");
     if (frame_balance) LOG("per-game: frame_balance=1 (an open frame is ended before the next one begins)");
@@ -720,7 +728,11 @@ static void flip_on_create_swapchain(XrSwapchain handle, const XrSwapchainCreate
 static int flip_wants_transfer(const XrSwapchainCreateInfo *info);
 static int snap_vk_wants_transfer(const XrSwapchainCreateInfo *info);
 static void clear_gl_errors(const char *where);
+#define GLS_AROUND_ENTER() srgb_twin_enter()  // srgb_twin_linear: sRGB write back on for the runtime's GL work
+#define GLS_AROUND_LEAVE() srgb_twin_leave()
 #include "gl_state.c"  // gl_state_guard: GL_GUARDED(...) around runtime calls
+#include "srgb_twin.c"  // srgb_twin_linear: sRGB write off for games that asked for GL_RGBA8 (#603)
+#include "alpha_blend_gl.c"  // alpha_blend_emul for OpenGL ES sessions (#710)
 static void flip_on_destroy(XrSwapchain handle);
 static void ab_on_destroy(XrSwapchain handle);
 static void emul_on_create_swapchain(XrSwapchain handle, const XrSwapchainCreateInfo *info);
@@ -867,6 +879,8 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateSwapchain(XrSession session, const XrSwap
         flip_on_create_swapchain(*swapchain, &fixed);
         emul_on_create_swapchain(*swapchain, &fixed);
         snap_on_create(*swapchain, &fixed);
+        srgb_note_swapchain(info->format, fixed.format);
+        abgl_on_create(*swapchain, &fixed);
         return result;
     }
     if (result == XR_ERROR_LIMIT_REACHED && pool_create(session, &fixed, swapchain, 1)) return XR_SUCCESS;
@@ -893,6 +907,8 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateSwapchain(XrSession session, const XrSwap
         flip_on_create_swapchain(*swapchain, &fixed);
         emul_on_create_swapchain(*swapchain, &fixed);
         snap_on_create(*swapchain, &fixed);
+        srgb_note_swapchain(info->format, fixed.format);
+        abgl_on_create(*swapchain, &fixed);
     }
     if (result == XR_ERROR_LIMIT_REACHED && pool_create(session, &fixed, swapchain, 1)) return XR_SUCCESS;
     return standin_after_failure(session, &fixed, swapchain, result);
@@ -914,6 +930,7 @@ XRAPI_ATTR XrResult XRAPI_CALL xrDestroySwapchain(XrSwapchain swapchain) {
     forget_swapchain(swapchain);
     surf_on_destroy(swapchain);
     ab_on_destroy(swapchain);
+    abgl_on_destroy(swapchain);
     flip_on_destroy(swapchain);
     emul_on_destroy_swapchain(swapchain);
     snap_on_destroy(swapchain);
@@ -1430,7 +1447,12 @@ XRAPI_ATTR XrResult XRAPI_CALL xrCreateSession(XrInstance instance, const XrSess
     if (XR_SUCCEEDED(result)) {
         gles_session = 0;
         for (const XrBaseInStructure *b = info ? (const XrBaseInStructure *)info->next : NULL; b; b = b->next)
-            gles_session |= b->type == (XrStructureType)1000024001;  // XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR
+            if (b->type == (XrStructureType)1000024001) {  // XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR
+                gles_session = 1;
+                // {type, next, display, config, context}: the game's GL context (srgb_twin_linear)
+                srgb_session_context = ((const struct { XrStructureType type; const void *next; void *display, *config,
+                                                        *context; } *)b)->context;
+            }
         foveation_eye_supported = 0;
         if (foveation_eye_enabled) {
             PFN_xrGetSystemProperties properties = (PFN_xrGetSystemProperties)lookup(instance, "xrGetSystemProperties");
@@ -1585,6 +1607,7 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEnumerateSwapchainImages(XrSwapchain swapchain,
         flip_on_enumerate_images(swapchain, *count, images);
         emul_on_enumerate(swapchain, *count < capacity ? *count : capacity, images);
         snap_on_enumerate(swapchain, *count < capacity ? *count : capacity, images);
+        abgl_on_enumerate(swapchain, *count < capacity ? *count : capacity, images);
     }
     return result;
 }
@@ -1644,6 +1667,7 @@ XRAPI_ATTR XrResult XRAPI_CALL xrAcquireSwapchainImage(XrSwapchain swapchain, co
         flip_on_acquire(swapchain, *index);
         emul_on_acquire(swapchain, *index);
         snap_on_acquire(swapchain, *index);
+        abgl_on_acquire(swapchain, *index);
     }
     return result;
 }
@@ -1869,6 +1893,7 @@ XRAPI_ATTR XrResult XRAPI_CALL xrLocateViews(XrSession session, const XrViewLoca
     if (cacheable && pose_cache_lookup(session, info, state, capacity, count, views)) return XR_SUCCESS;
     XrResult result = fn(session, info, state, capacity, count, views);
     if (cacheable && result == XR_SUCCESS) pose_cache_store(session, info, state, *count, views);
+    if (result == XR_SUCCESS && count) fdm_note_located(*count < capacity ? *count : capacity, views);
     if (eye_pose_fix && result == XR_SUCCESS && count) eye_pose_note_views(state, *count < capacity ? *count : capacity, views);
     if(surface_native && surface_emul && XR_SUCCEEDED(result) && count)
         surf_views_record(session,info,state,*count<capacity?*count:capacity,views);
@@ -1945,7 +1970,35 @@ XRAPI_ATTR XrResult XRAPI_CALL xrBeginFrame(XrSession session, const XrFrameBegi
     return result;
 }
 
+#include "layer_rules.h"
+// color_fade_drop: a quad, cylinder, equirect or cube layer whose XR_KHR_composition_layer_color_scale_bias makes it
+// invisible (layer_rules.h). The Frame's runtime ignores the struct, so a layer a game fades out instead of removing
+// stayed on screen (Arken Age's loading spinner, GitHub #686). Partial fades still show at full strength.
+static int layer_faded_out(const XrCompositionLayerBaseHeader *layer) {
+    if (layer->type != XR_TYPE_COMPOSITION_LAYER_QUAD && layer->type != XR_TYPE_COMPOSITION_LAYER_CYLINDER_KHR &&
+        layer->type != XR_TYPE_COMPOSITION_LAYER_EQUIRECT_KHR && layer->type != XR_TYPE_COMPOSITION_LAYER_EQUIRECT2_KHR &&
+        layer->type != XR_TYPE_COMPOSITION_LAYER_CUBE_KHR)
+        return 0;
+    const XrCompositionLayerColorScaleBiasKHR *cb = NULL;
+    for (const XrBaseInStructure *n = (const XrBaseInStructure *)layer->next; n && !cb; n = n->next)
+        if (n->type == XR_TYPE_COMPOSITION_LAYER_COLOR_SCALE_BIAS_KHR) cb = (const XrCompositionLayerColorScaleBiasKHR *)n;
+    if (!cb) return 0;
+    const float scale[4] = {cb->colorScale.r, cb->colorScale.g, cb->colorScale.b, cb->colorScale.a};
+    const float bias[4] = {cb->colorBias.r, cb->colorBias.g, cb->colorBias.b, cb->colorBias.a};
+    if (!lr_faded_out((uint64_t)layer->layerFlags, scale, bias)) return 0;
+    static int logged;
+    if (logged++ < 5)
+        LOG("color_fade_drop: left out a layer the game faded out (type=%d flags=0x%llx colour scale %.2f %.2f %.2f %.2f "
+            "bias %.2f %.2f %.2f %.2f)", layer->type, (unsigned long long)layer->layerFlags, scale[0], scale[1],
+            scale[2], scale[3], bias[0], bias[1], bias[2], bias[3]);
+    return 1;
+}
+
 XRAPI_ATTR XrResult XRAPI_CALL xrEndFrame(XrSession session, const XrFrameEndInfo *info) {
+    // FrameBridge's own GL work in xrEndFrame (cube copies, panel pools, 360 layers, snapshots) runs with the game's
+    // GL context in GL's default state: srgb_twin_linear turns sRGB write back on for it, and off again on return
+    int srgb_scope __attribute__((cleanup(srgb_twin_scope_end))) = srgb_twin_enter_scope();
+    (void)srgb_scope;
     PFN_xrEndFrame fn = (PFN_xrEndFrame)lookup(active_instance, "xrEndFrame");
     if (!fn) return XR_ERROR_FUNCTION_UNSUPPORTED;
     if (wb_end_swallow()) { frame_open = 0; return XR_SUCCESS; }  // ends a frame wait_balance closed already
@@ -1995,7 +2048,7 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEndFrame(XrSession session, const XrFrameEndInf
         }
     }
     if (swapchain_pool && info && info->layerCount > 64) return XR_ERROR_LAYER_LIMIT_EXCEEDED;
-    if ((!swapchain_pool && !cube_standin && !layer_fix && !swap_eyes && !emulate_passthrough && !flip_quads && !flip_emul && !strip_depth && !fade_quad &&
+    if ((!swapchain_pool && !cube_standin && !layer_fix && !color_fade_drop && !swap_eyes && !emulate_passthrough && !flip_quads && !flip_emul && !strip_depth && !fade_quad &&
          !hide_space_warp && !space_warp_emul) || !info || !info->layerCount ||
         info->layerCount > 64)
         return GL_GUARDED("xrEndFrame", fn(session, info));
@@ -2089,6 +2142,10 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEndFrame(XrSession session, const XrFrameEndInf
             ++passthrough;  // replaced by the runtime's camera environment below
             continue;
         }
+        if (color_fade_drop && layer_faded_out(layer) && !(emul_first >= 0 && emul_is_equirect(layer))) {
+            ++swapped;  // invisible on a Quest; the Frame's runtime would show it (equirect_emul applies fades itself)
+            continue;
+        }
         {
             static struct { int type; const void *key; } seen[48];
             static int nseen;
@@ -2138,14 +2195,19 @@ XRAPI_ATTR XrResult XRAPI_CALL xrEndFrame(XrSession session, const XrFrameEndInf
             ++dropped;  // an emulated video surface without a frame yet
             continue;
         }
-        if (cube_quads && layer->type == XR_TYPE_COMPOSITION_LAYER_CUBE_KHR &&
-            count + 6 + info->layerCount - i - 1 <= 16 && count + 6 <= 64 &&
-            cube_layer_quads(session, info, i, &quads[count])) {
+        if (layer->type == XR_TYPE_COMPOSITION_LAYER_CUBE_KHR && layer_uses_standin(layer))
+            cube_diag(info, i);  // what the cube shows and where it sits (#747)
+        int cube_result = cube_quads && layer->type == XR_TYPE_COMPOSITION_LAYER_CUBE_KHR &&
+                          count + 6 + info->layerCount - i - 1 <= 16 && count + 6 <= 64
+                              ? cube_layer_quads(session, info, i, &quads[count]) : 0;
+        if (cube_result > 0) {
             for (int f = 0; f < 6; ++f) kept[count + f] = (const XrCompositionLayerBaseHeader *)&quads[count + f];
             count += 6;
             ++swapped;
             continue;
         }
+        if (cube_result < 0) { ++swapped; continue; }  // the right eye of a cube pair: its left one shows both eyes'
+
         if (layer_uses_standin(layer)) {  // a cube layer whose swapchain the runtime refused (cube_standin.c)
             static int logged;
             if (logged++ < 3) LOG("cube_standin: dropped a layer (type=%d) that shows a stand-in swapchain", layer->type);

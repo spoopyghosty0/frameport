@@ -133,10 +133,18 @@ static void gl_state_restore(const GlState *s, const char *where) {
     }
 }
 
+// Context state FrameBridge switches for the game and back around the runtime's calls (srgb_twin.c); none here.
+#ifndef GLS_AROUND_ENTER
+#define GLS_AROUND_ENTER() ((void)0)
+#define GLS_AROUND_LEAVE() ((void)0)
+#endif
+
 // expr = a runtime call that may run GL in the app's context
 #define GL_GUARDED(where, expr) __extension__({ \
     GlState gls_saved_; \
+    GLS_AROUND_ENTER(); \
     int gls_on_ = gl_state_save(&gls_saved_); \
     XrResult gls_r_ = (expr); \
     if (gls_on_) gl_state_restore(&gls_saved_, where); \
+    GLS_AROUND_LEAVE(); \
     gls_r_; })

@@ -2,7 +2,7 @@
 
 # Patches
 
-Every patch and game setting FramePort knows: 221 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
+Every patch and game setting FramePort knows: 222 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
 
 Each entry says what the patch does, whether it changes the APK or only the install, when FramePort suggests it, its options, the catalog games whose recipe names it and the launch-test signatures that suggest it. Patches that are on by default are on for every game, so the catalog rarely names them.
 
@@ -12,9 +12,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 
 - [Patches from OVRPort](#group-overport) (25)
 - [Steam Frame patches](#group-frame) (78)
-- [Game settings](#group-adapter) (90)
+- [Game settings](#group-adapter) (92)
 - [Files and settings on the Frame](#group-device) (14)
-- [PC VR (Proton and Revive)](#group-pcvr) (14)
+- [PC VR (Proton and Revive)](#group-pcvr) (13)
 
 ## Index
 
@@ -128,6 +128,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Pointer angle](#adapter-aim_pitch) | `adapter.aim_pitch` | Game settings |  |
 | [Pointer turn](#adapter-aim_yaw) | `adapter.aim_yaw` | Game settings |  |
 | [Fix inside-out mixed reality](#adapter-alpha_blend_emul) | `adapter.alpha_blend_emul` | Game settings | 1 |
+| [Hide faded-out overlays](#adapter-color_fade_drop) | `adapter.color_fade_drop` | Game settings |  |
 | [Use controllers](#adapter-controller_fix) | `adapter.controller_fix` | Game settings | 2 |
 | [Show Steam Frame controllers](#adapter-controller_models) | `adapter.controller_models` | Game settings | 15 |
 | [Show cube loading screens](#adapter-cube_quads) | `adapter.cube_quads` | Game settings |  |
@@ -191,6 +192,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Room width](#adapter-scene_width) | `adapter.scene_width` | Game settings |  |
 | [Eye-image snapshots (diagnostics)](#adapter-snapshot) | `adapter.snapshot` | Game settings |  |
 | [Provide space warp](#adapter-space_warp_emul) | `adapter.space_warp_emul` | Game settings | 1 |
+| [Fix washed-out colours (OpenGL ES)](#adapter-srgb_twin_linear) | `adapter.srgb_twin_linear` | Game settings |  |
 | [Keep menus in place](#adapter-stable_local) | `adapter.stable_local` | Game settings | 1 |
 | [Drop layer color fades](#adapter-strip_color_bias) | `adapter.strip_color_bias` | Game settings |  |
 | [Strip depth layers](#adapter-strip_depth) | `adapter.strip_depth` | Game settings |  |
@@ -216,7 +218,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Keep the game's saved resolution in step](#device-config_sync) | `device.config_sync` | Files and settings on the Frame | 1 |
 | [Show as VR or as a flat window](#device-display_mode) | `device.display_mode` | Files and settings on the Frame |  |
 | [Share a folder of the Frame](#device-extra_folder) | `device.extra_folder` | Files and settings on the Frame |  |
-| [Settings files for the game](#device-files) | `device.files` | Files and settings on the Frame | 4 |
+| [Settings files for the game](#device-files) | `device.files` | Files and settings on the Frame | 3 |
 | [Foveated rendering (Valve)](#device-foveation) | `device.foveation` | Files and settings on the Frame | 6 |
 | [Headset model](#device-headset_model) | `device.headset_model` | Files and settings on the Frame | default |
 | [Hide Android's navigation bar](#device-hide_navbar) | `device.hide_navbar` | Files and settings on the Frame |  |
@@ -237,10 +239,9 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Use the repack's launcher (bundled Revive)](#pcvr-repack_launcher) | `pcvr.repack_launcher` | PC VR (Proton and Revive) |  |
 | [Revive (Oculus LibOVR → OpenXR)](#pcvr-revive) | `pcvr.revive` | PC VR (Proton and Revive) |  |
 | [Revive: SteamVR (OpenVR) backend on PC](#pcvr-revive_openvr) | `pcvr.revive_openvr` | PC VR (Proton and Revive) |  |
-| [Report SteamVR as the OpenXR runtime (Frame)](#pcvr-steamvr_runtime) | `pcvr.steamvr_runtime` | PC VR (Proton and Revive) | 1 |
-| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 6 |
+| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 5 |
 | [SteamVR overlay app (Frame)](#pcvr-vr_overlay) | `pcvr.vr_overlay` | PC VR (Proton and Revive) |  |
-| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 7 |
+| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 6 |
 
 ## <a id="group-overport"></a>Patches from OVRPort
 
@@ -1667,7 +1668,21 @@ For games that show your room on their objects and darkness where your room shou
 - **Catalog games (1):** BrushHammer Miniature Painter.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> With emulated passthrough, honours the eye layer's XR_FB_composition_layer_alpha_blend, which the Frame's runtime ignores: Unreal games keep inverted alpha and ask for inverse blending, so the room showed where the game drew and black where it should show the room (for example Star Wars: Beyond Victory). The alpha is inverted in the game's image before it is composited (Vulkan).
+> With emulated passthrough, honours the eye layer's XR_FB_composition_layer_alpha_blend, which the Frame's runtime ignores: Unreal games keep inverted alpha and ask for inverse blending, so the room showed where the game drew and black where it should show the room (for example Star Wars: Beyond Victory). The alpha is inverted in the game's image before it is composited (Vulkan and OpenGL ES).
+
+### <a id="adapter-color_fade_drop"></a>Hide faded-out overlays
+
+Hides menus or loading icons the game has faded out, which otherwise stay on screen (for example Arken Age's loading spinner). Leave it on.
+
+- `adapter.color_fade_drop`
+- **Changes:** Game setting: stored in the build and on the Frame (settings.conf); can be changed without a rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Options:**
+  - Value: int, default `1`.
+  - Game settings → Menus and screens → "Hide faded-out overlays" (advanced).
+- **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
+
+> The Frame's runtime ignores layer colour fades (XR_KHR_composition_layer_color_scale_bias). A game that hides a panel, loading spinner or 360° layer by fading it out instead of removing it left it on screen (for example Arken Age's loading spinner stuck in the level, GitHub #686). FrameBridge leaves out quad, cylinder, equirect and cube layers whose fade makes them invisible, as a Quest shows them; partly faded layers still show at full strength.
 
 ### <a id="adapter-controller_fix"></a>Use controllers
 
@@ -2611,6 +2626,22 @@ For games that stop at start because they require Meta's space warp (for example
 
 > For games that require Meta's Application SpaceWarp and quit without it ("AppSW recommended buffers unavailable", for example OutRun Quest VR, GitHub #336). FrameBridge offers XR_FB_space_warp, reports a motion-vector size (the runtime's, else a quarter of the eye size), serves the game's motion-vector and space-warp depth images itself (OpenGL ES textures or Vulkan images, which the Frame's runtime wouldn't take) and removes the space warp info from every frame: the game renders every frame normally and its motion vectors are not used. Overrides Turn off space warp.
 
+### <a id="adapter-srgb_twin_linear"></a>Fix washed-out colours (OpenGL ES)
+
+For OpenGL ES games whose colours look pale or washed out (for example Audica). Colours can turn too dark in games that don't need it.
+
+- `adapter.srgb_twin_linear`
+- **Changes:** Game setting: stored in the build and on the Frame (settings.conf); can be changed without a rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Options:**
+  - Value: int, default `0`.
+  - Game settings → Picture → "Fix washed-out colours (OpenGL ES)" (advanced).
+- **Suggested by launch-test signatures:**
+  - `gles-rgba8-srgb-twin` (info): The game renders into a plain RGBA8 picture, which the Frame's runtime refuses, so FramePort uses an sRGB one.
+- **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
+
+> The Frame's runtime refuses plain GL_RGBA8 eye images, so swapchain_fix creates them as GL_SRGB8_ALPHA8. A game that asked for RGBA8 writes gamma-encoded colours (Unity in Gamma colour space, for example Audica, GitHub #603), which OpenGL ES then encodes a second time: colours look washed out. Turns sRGB write off (GL_EXT_sRGB_write_control) in the game's GL context while it renders, and back on around FrameBridge's and the runtime's own GL work. Only after an RGBA8 swapchain was created as sRGB, never when the game also asks for sRGB swapchains itself, and it stands down if the game turns sRGB write on itself. A game that renders into sRGB textures of its own in the same context would look darker: per game.
+
 ### <a id="adapter-stable_local"></a>Keep menus in place
 
 For games whose menus or screens jump to wherever you look.
@@ -2759,7 +2790,7 @@ For apps that show a flat window instead of VR because they found no plain RGBA8
   - `no-rgba8-swapchain-format` (error): The app found no plain RGBA8 picture format, because the Frame's runtime lists only sRGB ones, and gave up on VR (for example flycast's flat window instead of the headset view).
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> The Frame's runtime lists only sRGB colour formats (GL_SRGB8_ALPHA8, VK_FORMAT_R8G8B8A8_SRGB). Apps that look for plain 8-bit RGBA find none and show a flat window instead of VR (for example flycast: "XR: no RGBA8 swapchain format", GitHub #400). Lists GL_RGBA8 (Vulkan: R8G8B8A8_UNORM / B8G8R8A8_UNORM) after the runtime's own formats, so apps that take the first format keep sRGB; such a swapchain is created in its sRGB twin (swapchain_fix), so an app that writes gamma-encoded colours can look brighter. Needs swapchain_fix.
+> The Frame's runtime lists only sRGB colour formats (GL_SRGB8_ALPHA8, VK_FORMAT_R8G8B8A8_SRGB). Apps that look for plain 8-bit RGBA find none and show a flat window instead of VR (for example flycast: "XR: no RGBA8 swapchain format", GitHub #400). Lists GL_RGBA8 (Vulkan: R8G8B8A8_UNORM / B8G8R8A8_UNORM) after the runtime's own formats, so apps that take the first format keep sRGB; such a swapchain is created in its sRGB twin (swapchain_fix), so an app that writes gamma-encoded colours can look brighter (OpenGL ES: srgb_twin_linear). Needs swapchain_fix.
 
 ### <a id="adapter-vk_hide_fdm"></a>Hide Vulkan foveation
 
@@ -3000,11 +3031,11 @@ Puts settings files next to the game on the Frame, for example to turn off an un
 - `device.files` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested (on):** CryEngine: variable-rate shading isn't supported on the Frame, so user.cfg turns it off (… = 0; The Climb / The Climb 2).
-- **Options:** `files`: text, default none — path relative to files/ (or internal:&lt;path in /data/data/&lt;package&gt;&gt;) -&gt; content
-- **Catalog games (4):** GT4 Revisited, SUPERHOT VR, The Climb, The Climb 2.
+- **Options:** `files`: text, default none — path relative to files/ -&gt; content
+- **Catalog games (3):** SUPERHOT VR, The Climb, The Climb 2.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs). A path starting with internal: goes into the game's internal data (/data/data/&lt;package&gt;, for example internal:files/config.ini); such a file is only written while it is missing or still FramePort's own copy, so the game's and your changes stay.
+> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs).
 
 ### <a id="device-foveation"></a>Foveated rendering (Valve)
 
@@ -3286,18 +3317,6 @@ On this PC, runs Revive through SteamVR (works with more headsets).
 
 > On this PC, launch the game through Revive's OpenVR backend, which talks straight to SteamVR — the original, most reliable Revive path. On by default for PC installs. Turn it off to use Revive's newer OpenXR backend instead. Ignored on the Frame (which always uses OpenXR).
 
-### <a id="pcvr-steamvr_runtime"></a>Report SteamVR as the OpenXR runtime (Frame)
-
-Lets games that insist on SteamVR as the OpenXR runtime start on the Frame.
-
-- `pcvr.steamvr_runtime`
-- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
-- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
-- **Catalog games (1):** VR-Kanojo (PC VR).
-- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
-
-> For games that only start when Windows' OpenXR runtime is SteamVR (VR-Kanojo stops before its main menu otherwise): before each start on the Frame, FramePort puts a SteamVR OpenXR manifest (steamxr_win64.json, loading Proton's wineopenxr) in Steam's SteamVR folder and makes it the game's OpenXR runtime in its Proton prefix (ActiveRuntime). The first start creates the prefix first. Only for games whose recipe needs it. Ignored on this PC.
-
 ### <a id="pcvr-steamvr_tuning"></a>Automatic SteamVR performance settings (this PC)
 
 Picks a refresh rate and motion smoothing that suit the game on this PC.
@@ -3308,7 +3327,7 @@ Picks a refresh rate and motion smoothing that suit the game on this PC.
 - **Options:**
   - `refresh`: float, default `0.0`, 0–144 — refresh rate in Hz (0 = automatic)
   - `smoothing`: str, default `auto` — motion smoothing: auto, on, off, always or global
-- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
+- **Catalog games (5):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR).
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > Before each Play on this PC, FramePort reads SteamVR's record of the game's last session (frames dropped; frame times from fpsVR if installed). If it dropped frames, it lowers the game's refresh rate to one whose frame budget fits (for example 96 → 90 Hz) and turns motion smoothing on, through SteamVR's per-application settings; each later session can step down again. Set a refresh rate or smoothing mode here to choose yourself. Ignored on the Frame.
@@ -3332,7 +3351,7 @@ Lets games written for newer OpenXR versions run on the Frame.
 - `pcvr.xr_timefix`
 - **Changes:** Applied when the PC VR game is installed or started; no rebuild.
 - **Suggested (on):** The Frame's OpenXR runtime rejects Proton's OpenXR 1.1 request without it.
-- **Catalog games (7):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
+- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR).
 - **Suggested by launch-test signatures:**
   - `openxr-api-version` (fatal): The game got no VR, so it runs as a flat window or Revive fails.
   - `openxr-missing-ext` (fatal): The VR runtime lacks a feature Revive needs (XR_KHR_D3D11_enable or win32 time conversion).

@@ -12,9 +12,21 @@ typedef struct {
     float cx, cy;
 } fdm_view_info;
 
-// One eye's view; 0 when the swapchain or the FOV is unusable.
-static int fdm_view_of(const XrCompositionLayerProjectionView *pv, int gles, fdm_view_info *o) {
+// The eyes' FOV as the runtime's latest xrLocateViews gave it (Valve's gaze is measured in it).
+static XrFovf fdm_located_fov[2];
+static int fdm_located_count;
+
+static void fdm_note_located(uint32_t count, const XrView *views) {
+    if (!views) return;
+    for (uint32_t v = 0; v < count && v < 2; ++v) fdm_located_fov[v] = views[v].fov;
+    fdm_located_count = count < 2 ? (int)count : 2;
+}
+
+// One eye's view; 0 when the swapchain or the FOV is unusable. *rebased: x/y/w/h are the eye's real FOV in the image.
+static int fdm_view_of(const XrCompositionLayerProjectionView *pv, uint32_t index, int gles, fdm_view_info *o,
+                       int *rebased) {
     uint32_t w = 0, h = 0;
+    *rebased = 0;
     if (!swapchain_size(pv->subImage.swapchain, &w, &h)) return 0;
     const XrRect2Di *r = &pv->subImage.imageRect;
     float l = tanf(pv->fov.angleLeft), rt = tanf(pv->fov.angleRight);
@@ -24,6 +36,24 @@ static int fdm_view_of(const XrCompositionLayerProjectionView *pv, int gles, fdm
     o->x = r->offset.x, o->y = r->offset.y, o->w = r->extent.width, o->h = r->extent.height;
     o->cx = (float)r->offset.x + (float)r->extent.width * (-l / (rt - l));
     o->cy = (float)r->offset.y + (float)r->extent.height * ((gles ? -dn : up) / (up - dn));
+    // Valve's gaze offset is the gaze in the eye's real FOV (the runtime's; NDC x half the render area), and the
+    // centring layer places it in x/y/w/h. A game that renders another FOV than the eye's (Unity's symmetric
+    // projection, Demeo: submitted -1.03/+1.03, the eye -1.03/+0.88) needs the eye's real FOV as it lies in the image;
+    // with the rect itself the gaze landed at the asymmetric eye's centre, towards the nose (GitHub #520).
+    if ((int)index < fdm_located_count) {
+        const XrFovf *f = &fdm_located_fov[index];
+        float el = tanf(f->angleLeft), er = tanf(f->angleRight), eu = tanf(f->angleUp), ed = tanf(f->angleDown);
+        if (er - el > 1e-4f && eu - ed > 1e-4f &&
+            fabsf(el - l) + fabsf(er - rt) + fabsf(eu - up) + fabsf(ed - dn) > 0.01f) {
+            float fx = (float)r->extent.width / (rt - l), fy = (float)r->extent.height / (up - dn);
+            o->x = r->offset.x + (int32_t)lroundf((el - l) * fx);
+            o->w = (int32_t)lroundf((er - el) * fx);
+            o->y = r->offset.y + (int32_t)lroundf((gles ? ed - dn : up - eu) * fy);
+            o->h = (int32_t)lroundf((eu - ed) * fy);
+            if (o->w > 0 && o->h > 0) *rebased = 1;
+            else o->x = r->offset.x, o->y = r->offset.y, o->w = r->extent.width, o->h = r->extent.height;
+        }
+    }
     return 1;
 }
 
@@ -48,9 +78,10 @@ static void fdm_views_end_frame(const XrFrameEndInfo *info) {
             proj = (const XrCompositionLayerProjection *)info->layers[i];
     if (!proj) return;  // keep the last views (a frame of quads only doesn't move the eyes)
     fdm_view_info views[4];
+    int rebased[4] = {0};
     uint32_t n = 0;
     for (uint32_t v = 0; v < proj->viewCount && n < 4; ++v)
-        n += (uint32_t)fdm_view_of(&proj->views[v], !vk.device, &views[n]);
+        n += (uint32_t)fdm_view_of(&proj->views[v], v, !vk.device, &views[n], &rebased[n]);
     static fdm_view_info last[4];
     static uint32_t last_n;
     // the FOV moves a little every frame: resend when a centre moved by a pixel or more
@@ -64,6 +95,7 @@ static void fdm_views_end_frame(const XrFrameEndInfo *info) {
     set_views(views, n);
     static int logged;
     for (uint32_t i = 0; i < n && logged < 8; ++i, ++logged)
-        LOG("fdm views: %ux%u layer %u rect=%d,%d %dx%d optical centre %.0f,%.0f", views[i].width, views[i].height,
-            views[i].layer, views[i].x, views[i].y, views[i].w, views[i].h, views[i].cx, views[i].cy);
+        LOG("fdm views: %ux%u layer %u %s=%d,%d %dx%d optical centre %.0f,%.0f", views[i].width, views[i].height,
+            views[i].layer, rebased[i] ? "eye's FOV in the image (game renders another FOV)" : "rect", views[i].x,
+            views[i].y, views[i].w, views[i].h, views[i].cx, views[i].cy);
 }

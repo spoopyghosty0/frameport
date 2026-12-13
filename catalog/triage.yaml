@@ -1052,6 +1052,15 @@ signatures:
       gave up on VR (for example flycast's flat window instead of the headset view). FrameBridge can list the plain
       formats too and create them as sRGB; colours may then look brighter.
     suggest: [adapter.unorm_formats]
+  - id: gles-rgba8-srgb-twin
+    # GitHub #603 (Audica), #747 (SUPERHOT VR): a GL_RGBA8 eye swapchain the runtime refuses becomes GL_SRGB8_ALPHA8
+    pattern: 'xrCreateSwapchain \d{3,}x\d{3,} format=32856 [^\r\n]*result=-26'
+    unless: 'srgb_twin_linear: '
+    severity: info
+    diagnosis: The game renders into a plain RGBA8 picture, which the Frame's runtime refuses, so FramePort uses an sRGB
+      one. If colours look washed out or too bright, try "Fix washed-out colours" in the game's settings (OpenGL ES
+      games only).
+    suggest: [adapter.srgb_twin_linear]
   - id: projection-views-same-pose
     # GitHub #527: Lambda1VR (TBXR) submits the head pose for both eyes; FrameBridge logs the first frames' views
     pattern: 'projection view 0: [^\r\n]* pos=(-?[\d.]+,-?[\d.]+,-?[\d.]+) fov[^\r\n]*\r?\n[^\r\n]*projection view 1: [^\r\n]* pos=\1 fov'
