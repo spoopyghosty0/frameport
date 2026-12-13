@@ -1,0 +1,18 @@
+package: rift.vrkanojo
+title: VR-Kanojo
+status: works
+notes: 'VR-Kanojo (2025, Steam release). The game stops before its main menu unless the OpenXR runtime of its Proton
+  prefix is SteamVR (it compares ActiveRuntime with <Steam library>\steamapps\common\SteamVR\steamxr_win64.json):
+  pcvr.steamvr_runtime sets that up before each start. x86 under FEX: about 27 fps at the recommended resolution;
+  SteamVR renderTargetMultiplier 0.7 and motion smoothing make it playable.'
+engine: Unity
+xr: OpenXR
+kind: rift
+pcvr:
+- pcvr.xr_timefix
+- pcvr.steamvr_runtime
+- pcvr.steamvr_tuning
+min_app: 1.4.3
+verified:
+  issue: 694
+updated: '2026-12-12'
