@@ -1928,11 +1928,26 @@ def useful_suggestions(package: str, suggestions: list[str]) -> list[str]:
             continue
         if p and analysis is not None and not p.applies(analysis):
             continue  # can't matter for this game, e.g. GLES-only 360° emulation for a Vulkan game (GitHub #138)
-        if pid in patches and (value is None or _same_value((patches[pid] or {}).get("value"), value)):
+        if pid in patches and (value is None or _same_value(_current_value(p, pid, patches[pid]), value)):
             continue
         if s not in out:
             out.append(s)
     return out
+
+
+def _value_key(p) -> str:
+    """The setting a value suggestion sets: "value" for an adapter setting, else the patch's first parameter (e.g.
+    "device.headset_model=quest2" sets model, GitHub #727)."""
+    params = getattr(p, "params", None) or []
+    return "value" if p is None or p.id.startswith("adapter.") or not params else params[0].key
+
+
+def _current_value(p, pid: str, chosen: dict | None):
+    key = _value_key(p)
+    chosen = chosen or {}
+    if key in chosen or pid.startswith("adapter.") or p is None:
+        return chosen.get(key)
+    return next((prm.default for prm in p.params if prm.key == key), None)
 
 
 def _same_value(a, b) -> bool:
@@ -1963,6 +1978,9 @@ def apply_suggestions(package: str, suggestions: list[str]) -> Recipe:
                                        int(float(value)) if param.kind == "int" else value}
             else:
                 recipe.patches[pid] = {"value": 1 if param.kind == "int" else param.default}
+        elif value is not None and getattr(get(pid), "params", None):
+            # a value for another patch's first setting, e.g. device.headset_model=quest2 (GitHub #727)
+            recipe.patches[pid] = {**(recipe.patches.get(pid) or {}), _value_key(get(pid)): value}
         else:
             recipe.patches.setdefault(pid, {})
         recipe.reasons[pid] = "Suggested by log triage."

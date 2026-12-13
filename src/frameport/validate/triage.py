@@ -247,7 +247,8 @@ def graphics_api(text: str) -> str | None:
 
 
 def split_suggestion(s: str) -> tuple[str, str | None]:
-    """A suggestion is a patch id, or a value for an adapter setting ("adapter.focus_hold_ms=2500")."""
+    """A suggestion is a patch id, or a value for an adapter setting ("adapter.focus_hold_ms=2500") or for another
+    patch's first setting ("device.headset_model=quest2")."""
     pid, eq, value = s.partition("=")
     return pid.strip(), (value.strip() if eq else None)
 

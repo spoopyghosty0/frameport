@@ -1,7 +1,8 @@
 # Log signature -> diagnosis -> suggested patches. Matched against the game's launch.log (Lepton logcat mirror).
 # `pattern` is a Python regex (case-sensitive). `suggest` lists patch ids (+ optional params) the UI offers as
-# "apply and rebuild"; an entry `adapter.<key>=<value>` sets that value (else 1). `severity`: fatal (the game can't
-# run) | error | warning | info. `question`: a symptom only the player sees (play sessions, GUI "Last session"): its
+# "apply and rebuild"; an entry `adapter.<key>=<value>` sets that value (else 1), `<patch id>=<value>` sets another
+# patch's first setting (e.g. device.headset_model=quest2; needs FramePort 1.4.3, so give such a signature min_app).
+# `severity`: fatal (the game can't run) | error | warning | info. `question`: a symptom only the player sees (play sessions, GUI "Last session"): its
 # fix is offered as that question, never applied on its own. `report: true` = the useful next step is a problem report
 # with diagnostics. `unless_patch: <patch id>` = not when that patch is in the game's build (a log line that stays
 # the same with the fix in place). Launch tests and real play sessions (agent session_log, `frameport session`) are both matched.
@@ -90,6 +91,14 @@ signatures:
     severity: info
     diagnosis: OVRPlugin sees OVRPort's Quest 2 identity. Quest 3-only graphics options may stay hidden (e.g. Asgard's Wrath 2). Choose Quest 3 under Headset model and rebuild; both the dispatcher name and XR_META_headset_id UUID must change. An intentional Quest 2 selection preserves the original identity.
     suggest: [device.headset_model]
+  - id: headset-model-unknown
+    # Schell Games' XR platform check (Until You Fall, GitHub #727): the game matches the headset model against its
+    # own list, which predates the Quest 3; OVRPort's original Quest 2 identity is on it
+    pattern: 'could not find a match for hardware model (?!Oculus Quest2)[^\r\n]*'
+    severity: fatal
+    diagnosis: The game checks the headset model against its own list of supported headsets, and the model FramePort reports (Quest 3 by default) isn't on it, so it stops with "No valid platforms found". Choose Quest 2 under Headset model (game page > Customize) and rebuild (Update on Frame).
+    suggest: [device.headset_model=quest2]
+    min_app: '1.4.3'
   - id: meta-asset-status-error
     pattern: 'Asset status error\s+\(code 100\)'
     severity: error

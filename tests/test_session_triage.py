@@ -182,6 +182,28 @@ def test_value_suggestions_are_applied_and_filtered():
     assert r.patches["adapter.sync_guard"] == {"value": 1}
 
 
+def test_unknown_headset_model_suggests_quest2_and_applies_it():
+    """GitHub #727 (Until You Fall): the game's own headset list lacks the Quest 3; the launch test's finding offers
+    Quest 2 ("Reinstall with suggested patches"), which sets the model instead of just turning the patch on."""
+    log = ("12-05 14:57:24.023  1296  1319 I Unity   : Checking Platform Validity for XRPlatformOculus_Quest using "
+           "model Meta Quest 3 and device Oculus\n"
+           "12-05 14:57:24.023  1296  1319 I Unity   :     could not find a match for hardware model Meta Quest 3\n"
+           "12-05 14:57:24.030  1296  1319 E Unity   : Exception: No valid platforms found\n")
+    r = triage(log, "RUNNING")
+    f = next(f for f in r.findings if f.id == "headset-model-unknown")
+    assert f.severity == "fatal" and f.suggest == ["device.headset_model=quest2"]
+    assert split_suggestion(f.suggest[0]) == ("device.headset_model", "quest2")
+    assert not any(f.id == "headset-model-unknown" for f in triage(
+        log.replace("model Meta Quest 3\n", "model Oculus Quest2\n"), "RUNNING").findings)
+    add_game({"device.headset_model": {}})
+    library.update_game(PKG, lambda e: e["analysis"].update(vr_kind="quest"))
+    assert pipeline.useful_suggestions(PKG, f.suggest) == f.suggest
+    rec = pipeline.apply_suggestions(PKG, f.suggest)
+    assert rec.patches["device.headset_model"] == {"model": "quest2"}
+    assert pipeline.useful_suggestions(PKG, f.suggest) == []  # already Quest 2
+    assert not pipeline.adapter_only(f.suggest)  # a rebuild, not a live setting
+
+
 class FakeTarget:
     label = "Frame"
 

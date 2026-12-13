@@ -3084,6 +3084,7 @@ Choose the headset identity the game sees; Quest 3 is the default.
 - **Suggested (on):** Quest 3 hardware is closest to Steam Frame: report Quest 3 by default.
 - **Options:** `model`: str, default empty — Headset model reported to the game.
 - **Suggested by launch-test signatures:**
+  - `headset-model-unknown` (fatal): The game checks the headset model against its own list of supported headsets, and the model FramePort reports (Quest 3 by default) isn't on it, so it stops with "No valid platforms found".
   - `quest2-headset-identity` (info): OVRPlugin sees OVRPort's Quest 2 identity.
 - **Source:** [patches/frame/headset_model.py](../src/frameport/patches/frame/headset_model.py)
 
