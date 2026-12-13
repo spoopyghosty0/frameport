@@ -1,0 +1,28 @@
+package: com.oculus.FirstStepsHands
+title: First Steps with Hand Tracking
+status: unknown
+notes: 'Meta''s hand-tracking tutorial. Meta''s avatar library stopped it at start (it needs Meta''s Horizon app); a
+  do-nothing stand-in replaces it, so the tutorial runs without Meta avatars (the hands may not show). Not yet tested
+  past that point (GitHub 548).'
+details: 'Unreal Engine 4 with OVRPlugin + VrApi, Avatar SDK (UOvrAvatarManager::InitializeSDK at start). Without
+  frame.avatar_stub: `OVRAvatar-Loader: ovrAvatar_Initialize: Failed to load AvatarSDK driver (-1)!`, then
+  `DisplayErrorAndExit: Failed to launch SystemActivities` and SIGABRT. The other fixes are the ones FramePort picks
+  for it without a recipe (Unreal memory reservation, hardware video decoding, a fallback build without Unreal''s
+  forced quit).'
+tested_version: 1.0.920500
+engine: Unreal
+xr: VrApi
+alt_overport:
+- patch_remove_unreal_force_quit
+frame:
+- frame.avatar_stub
+- frame.hw_video_decode
+- frame.unreal_noreserve
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-11-10'
+  issue: 548
+updated: '2026-12-12'
+min_app: 1.4.2
+source_hint: First Steps
