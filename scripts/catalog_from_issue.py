@@ -79,7 +79,9 @@ def validate(d: dict) -> CatalogEntry:
             raise Invalid(f"{k} must be a mapping")
     for k in ("device_files", "config_sync"):
         for path in (d.get(k) or {}):
-            if not isinstance(path, str) or path.startswith("/") or ".." in Path(path).parts:
+            rel = path[len("internal:"):] if k == "device_files" and isinstance(path, str) and \
+                path.startswith("internal:") else path
+            if not isinstance(path, str) or not rel or rel.startswith("/") or ".." in Path(rel).parts:
                 raise Invalid(f"{k}: bad path {path!r}")
     for pid, params in (d.get("device_params") or {}).items():
         if pid not in (d.get("device") or []) or not isinstance(params, dict):

@@ -237,10 +237,10 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Use the repack's launcher (bundled Revive)](#pcvr-repack_launcher) | `pcvr.repack_launcher` | PC VR (Proton and Revive) |  |
 | [Revive (Oculus LibOVR → OpenXR)](#pcvr-revive) | `pcvr.revive` | PC VR (Proton and Revive) |  |
 | [Revive: SteamVR (OpenVR) backend on PC](#pcvr-revive_openvr) | `pcvr.revive_openvr` | PC VR (Proton and Revive) |  |
-| [Report SteamVR as the OpenXR runtime (Frame)](#pcvr-steamvr_runtime) | `pcvr.steamvr_runtime` | PC VR (Proton and Revive) |  |
-| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 5 |
+| [Report SteamVR as the OpenXR runtime (Frame)](#pcvr-steamvr_runtime) | `pcvr.steamvr_runtime` | PC VR (Proton and Revive) | 1 |
+| [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 6 |
 | [SteamVR overlay app (Frame)](#pcvr-vr_overlay) | `pcvr.vr_overlay` | PC VR (Proton and Revive) |  |
-| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 6 |
+| [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 7 |
 
 ## <a id="group-overport"></a>Patches from OVRPort
 
@@ -2999,11 +2999,11 @@ Puts settings files next to the game on the Frame, for example to turn off an un
 - `device.files` · also for 2D apps
 - **Changes:** Install only: written on the Frame when the game is installed; the APK isn't changed.
 - **Suggested (on):** CryEngine: variable-rate shading isn't supported on the Frame, so user.cfg turns it off (… = 0; The Climb / The Climb 2).
-- **Options:** `files`: text, default none — path relative to files/ -&gt; content
+- **Options:** `files`: text, default none — path relative to files/ (or internal:&lt;path in /data/data/&lt;package&gt;&gt;) -&gt; content
 - **Catalog games (3):** SUPERHOT VR, The Climb, The Climb 2.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
-> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs).
+> Writes config files into the game's Android/data/&lt;package&gt;/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs). A path starting with internal: goes into the game's internal data (/data/data/&lt;package&gt;, for example internal:files/config.ini); such a file is only written while it is missing or still FramePort's own copy, so the game's and your changes stay.
 
 ### <a id="device-foveation"></a>Foveated rendering (Valve)
 
@@ -3292,6 +3292,7 @@ Lets games that insist on SteamVR as the OpenXR runtime start on the Frame.
 - `pcvr.steamvr_runtime`
 - **Changes:** Applied when the PC VR game is installed or started; no rebuild.
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Catalog games (1):** VR-Kanojo (PC VR).
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > For games that only start when Windows' OpenXR runtime is SteamVR (VR-Kanojo stops before its main menu otherwise): before each start on the Frame, FramePort puts a SteamVR OpenXR manifest (steamxr_win64.json, loading Proton's wineopenxr) in Steam's SteamVR folder and makes it the game's OpenXR runtime in its Proton prefix (ActiveRuntime). The first start creates the prefix first. Only for games whose recipe needs it. Ignored on this PC.
@@ -3306,7 +3307,7 @@ Picks a refresh rate and motion smoothing that suit the game on this PC.
 - **Options:**
   - `refresh`: float, default `0.0`, 0–144 — refresh rate in Hz (0 = automatic)
   - `smoothing`: str, default `auto` — motion smoothing: auto, on, off, always or global
-- **Catalog games (5):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > Before each Play on this PC, FramePort reads SteamVR's record of the game's last session (frames dropped; frame times from fpsVR if installed). If it dropped frames, it lowers the game's refresh rate to one whose frame budget fits (for example 96 → 90 Hz) and turns motion smoothing on, through SteamVR's per-application settings; each later session can step down again. Set a refresh rate or smoothing mode here to choose yourself. Ignored on the Frame.
@@ -3330,7 +3331,7 @@ Lets games written for newer OpenXR versions run on the Frame.
 - `pcvr.xr_timefix`
 - **Changes:** Applied when the PC VR game is installed or started; no rebuild.
 - **Suggested (on):** The Frame's OpenXR runtime rejects Proton's OpenXR 1.1 request without it.
-- **Catalog games (6):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR).
+- **Catalog games (7):** Beat Saber (PC VR), Eleven: Table Tennis VR (PC VR), Five Nights at Frickbears 3 VR (PC VR), Pistol Whip (PC VR), Rick and Morty: Virtual Rick-ality (PC VR), SUPERHOT VR (PC VR), VR-Kanojo (PC VR).
 - **Suggested by launch-test signatures:**
   - `openxr-api-version` (fatal): The game got no VR, so it runs as a flat window or Revive fails.
   - `openxr-missing-ext` (fatal): The VR runtime lacks a feature Revive needs (XR_KHR_D3D11_enable or win32 time conversion).

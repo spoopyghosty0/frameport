@@ -2447,7 +2447,7 @@
  "Wraps OVRPort's generic OpenXR loader (renamed libopenxr_loader_original.so). Fixes the Frame runtime's gaps: retries rejected GLES swapchain formats/MSAA (Frame takes sRGB only), drops unsupported instance extensions and layers, emulates XR_FB_passthrough (ALPHA_BLEND), Meta scene/spatial entities (guardian-sized room), XR_KHR_convert_timespec_time, and vertically flipped quad layers; maps Frame controllers to Touch; optionally serves Steam Frame controller models (XR_FB_render_model). Its settings are under Game settings.": "",
  "Write Proton's log (PROTON_LOG=1) to steam-<appid>.log in the game folder on the Frame. Slower; use while debugging a game that doesn't start.": "",
  "Writes a detailed Proton log for troubleshooting.": "",
- "Writes config files into the game's Android/data/<package>/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs).": "",
+ "Writes config files into the game's Android/data/<package>/files/ on the Frame, to turn off engine features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading = 0, as The Climb 2 needs). A path starting with internal: goes into the game's internal data (/data/data/<package>, for example internal:files/config.ini); such a file is only written while it is missing or still FramePort's own copy, so the game's and your changes stay.": "",
  "Writes liboverport.config.so with runtime options.": "",
  "Writes the conversion's settings into the game.": "",
  "XR_FB_passthrough via ALPHA_BLEND (Frame grayscale cameras).": "",

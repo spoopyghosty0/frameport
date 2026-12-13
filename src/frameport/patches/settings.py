@@ -847,11 +847,14 @@ class DeviceFiles(Patch):
     title = "Settings files for the game"
     description = ("Writes config files into the game's Android/data/<package>/files/ on the Frame, to turn off engine "
                    "features the Frame doesn't support (for example a CryEngine user.cfg with r_variable_rate_shading "
-                   "= 0, as The Climb 2 needs).")
+                   "= 0, as The Climb 2 needs). A path starting with internal: goes into the game's internal data "
+                   "(/data/data/<package>, for example internal:files/config.ini); such a file is only written while "
+                   "it is missing or still FramePort's own copy, so the game's and your changes stay.")
     category = "device"
     needs_vr = False
     stage = "install"
-    params = [Param("files", "text", {}, "path relative to files/ -> content")]
+    params = [Param("files", "text", {}, "path relative to files/ (or internal:<path in /data/data/<package>>) "
+                                         "-> content")]
 
     def detect(self, a):
         if (a.engine == "CryEngine" and a.graphics.startswith("Vulkan")

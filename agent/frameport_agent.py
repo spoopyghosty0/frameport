@@ -4585,6 +4585,7 @@ def upgrade_launchers():
             # Normalize startup helpers after restoring the play log, so the first upgrade has the final order.
             pkg = os.path.basename(os.path.dirname(path))
             new = set_config_sync_line(new, pkg, wants_config_sync(os.path.dirname(path)))
+            new = set_internal_files_line(new, pkg, wants_internal_files(os.path.dirname(path)))
             new = set_room_sync_line(new, pkg, wants_scene_room(os.path.dirname(path)))
             new = set_refresh_rate_line(new, pkg)
             new = set_theater_line(new, pkg)
@@ -5103,7 +5104,7 @@ def set_openxr_manifest_line(text, pkg, enabled):
 
 
 def write_launcher(anchor, base, pkg, title, appid, lepton, env, hw_video=False, gamepad=False,
-                   config_sync=False, static_openxr=False, scene_room=False, features=False):
+                   config_sync=False, static_openxr=False, scene_room=False, features=False, internal_files=None):
     extra = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in (env or {}).items()
                     if re.fullmatch(r"[A-Z_][A-Z0-9_]*", k))
     text = LAUNCH_SH.format(title=title.replace("\n", " "), pkg=pkg, app_dir=app_dir_lines(base, pkg), appid=appid,
@@ -5126,6 +5127,8 @@ def write_launcher(anchor, base, pkg, title, appid, lepton, env, hw_video=False,
         pass
     text = set_openxr_manifest_line(text, pkg, static_openxr)
     text = set_config_sync_line(text, pkg, config_sync)
+    text = set_internal_files_line(text, pkg, wants_internal_files(anchor) if internal_files is None
+                                   else internal_files)
     text = set_room_sync_line(text, pkg, scene_room)
     text = set_refresh_rate_line(text, pkg)
     text = set_theater_line(text, pkg)
@@ -5166,6 +5169,162 @@ def write_openxr_runtime_manifest(base, enabled):
 
 def data_files_dir(base, pkg):
     return os.path.join(base, "lepton-data/external/Android/data", pkg, "files")
+
+
+# Recipe files for the app's internal storage (device.files with an "internal:" path, GitHub #717): some games only
+# read their settings from /data/data/<pkg> (= <base>/lepton-data/internal/<pkg>), for example GT4 Revisited's
+# files/config.ini. Those folders belong to the app's user inside Lepton, so the files are written in podman's user
+# namespace, owned like the folder they go in. A file is only written when it isn't there or is still the one
+# FramePort wrote (its sha256 in deployment.json's managed_internal_files): the game's own or the user's edits stay.
+# Android creates the folder when Lepton first installs the app, so the launcher applies them before every start; on
+# the first start a short-lived helper waits for the folder and writes them as soon as it appears.
+INTERNAL_PREFIX = "internal:"
+INTERNAL_FILES_LINE = 'python3 {agent_q} _internal_files {pkg_q} >"$app_dir/internal-files.log" 2>&1 9>&- || true'
+INTERNAL_WAIT_SECONDS = 300
+
+
+def split_device_files(files):
+    """device.files -> (external {rel: content}, internal {rel: content}); internal paths are checked here."""
+    external, internal = {}, {}
+    for rel, content in (files or {}).items():
+        if not isinstance(rel, str) or not isinstance(content, str):
+            raise AgentError(f"bad device file {rel!r}")
+        if rel.startswith(INTERNAL_PREFIX):
+            sub = rel[len(INTERNAL_PREFIX):]
+            norm = os.path.normpath(sub) if sub else ""
+            if not sub or os.path.isabs(sub) or norm.startswith("..") or norm in (".", "") or "\0" in sub:
+                raise AgentError(f"refusing to write outside the game's internal data: {rel}")
+            internal[norm] = content
+        else:
+            external[rel] = content
+    return external, internal
+
+
+def internal_root(base, pkg):
+    return os.path.join(base, "lepton-data", "internal", pkg)
+
+
+def internal_files_here(base, pkg, files, managed):
+    """(in podman's namespace) Write/remove the internal files. Returns {"waiting": True} when the app's folder doesn't
+    exist yet, else {"managed": {rel: sha256}, "written": [...], "kept": [...], "removed": [...]}."""
+    import stat as st_
+
+    root = internal_root(base, pkg)
+    if not os.path.isdir(root) or os.path.islink(root):
+        return {"waiting": True}
+    out = {"managed": {}, "written": [], "kept": [], "removed": []}
+
+    def safe(rel):  # no part of the path may be a link (Lepton keeps links in a game's storage)
+        path = root
+        for part in rel.split(os.sep):
+            path = os.path.join(path, part)
+            try:
+                if st_.S_ISLNK(os.lstat(path).st_mode):
+                    raise AgentError(f"won't write through the link {rel}")
+            except FileNotFoundError:
+                break
+        return os.path.join(root, rel)
+
+    for rel, record in (managed or {}).items():  # files the recipe no longer has: removed if still FramePort's
+        if rel in files:
+            continue
+        target = safe(rel)
+        if os.path.isfile(target) and sha256_file(target) == record:
+            os.remove(target)
+            out["removed"].append(rel)
+    for rel, content in files.items():
+        target = safe(rel)
+        data = content.encode()
+        want = hashlib.sha256(data).hexdigest()
+        if os.path.lexists(target):
+            if not os.path.isfile(target):
+                raise AgentError(f"{rel} isn't a file in the game's internal data")
+            have = sha256_file(target)
+            if have == want:
+                out["managed"][rel] = want
+                continue
+            if have != (managed or {}).get(rel):
+                out["kept"].append(rel)  # the game's own file, or edited since: left alone
+                continue
+        _saves_mkdir(os.path.dirname(target))
+        parent = os.stat(os.path.dirname(target))
+        tmp = target + ".frameport-tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, 0o660)
+        _saves_chown(tmp, parent.st_uid, parent.st_gid)
+        os.replace(tmp, target)
+        out["managed"][rel] = want
+        out["written"].append(rel)
+    return out
+
+
+def apply_internal_files(pkg, dep=None):
+    """Bring a game's internal recipe files in step (the game isn't running) and record them in deployment.json."""
+    dep = dep or deployment(pkg) or {}
+    files = dep.get("internal_files") if isinstance(dep.get("internal_files"), dict) else {}
+    managed = dep.get("managed_internal_files") if isinstance(dep.get("managed_internal_files"), dict) else {}
+    if not files and not managed:
+        return {"managed": {}}
+    payload = {"base": dep["base"], "package": pkg, "files": files, "managed": managed}
+    owner = [] if os.environ.get("FRAMEPORT_SAVES_NS") else as_owner()
+    if owner:
+        p = run(owner + [sys.executable or "python3", os.path.abspath(__file__), "_saves_ns", "internal_files",
+                         json.dumps(payload)], env=dict(os.environ, FRAMEPORT_SAVES_NS="1"))
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            raise AgentError(f"couldn't write {pkg}'s internal files: {p.stderr.strip()[-300:]}") from None
+        if not res.get("ok"):
+            raise AgentError(res.get("error") or "internal files failed")
+        res = res["result"]
+    else:
+        res = internal_files_here(dep["base"], pkg, files, managed)
+    if not res.get("waiting"):
+        current = deployment(pkg)
+        if current is not None and current.get("managed_internal_files") != res["managed"]:
+            current["managed_internal_files"] = res["managed"]
+            write_deployment(pkg, current)
+    return res
+
+
+def internal_files_worker(pkg):
+    """launch.sh, before Lepton starts: apply now, or (first start: no app folder yet) wait for it in the
+    background and apply as soon as Android has made it."""
+    dep = deployment(check_pkg(pkg)) or {}
+    res = apply_internal_files(pkg, dep)
+    print(json.dumps({"time": time.time(), "result": res}), flush=True)
+    if not res.get("waiting") or os.fork():
+        return
+    os.setsid()
+    root = internal_root(dep["base"], pkg)
+    end = time.time() + INTERNAL_WAIT_SECONDS
+    while time.time() < end and not os.path.isdir(root):
+        time.sleep(0.1)
+    try:
+        res = apply_internal_files(pkg, dep)
+    except Exception as exc:  # noqa: BLE001
+        res = {"error": str(exc)}
+    print(json.dumps({"time": time.time(), "result": res}), flush=True)
+    os._exit(0)
+
+
+def wants_internal_files(anchor):
+    try:
+        with open(os.path.join(anchor, "deployment.json")) as f:
+            dep = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return isinstance(dep, dict) and bool(dep.get("internal_files") or dep.get("managed_internal_files"))
+
+
+def set_internal_files_line(text, pkg, want):
+    """A Lepton launcher that writes the recipe's internal files before Lepton starts (want), or without it."""
+    text = "".join(line for line in text.splitlines(True) if " _internal_files " not in line)
+    if not want or "\nsetsid " not in text:
+        return text
+    line = INTERNAL_FILES_LINE.format(agent_q=shlex.quote(os.path.abspath(__file__)), pkg_q=shlex.quote(pkg))
+    return text.replace("\nsetsid ", f"\n{line}\nsetsid ", 1)
 
 
 # ------------------------------------------------- saved game settings in step with the eye buffers (agent v78)
@@ -7012,6 +7171,8 @@ def configure_install(args, prep, moved):
     app = os.path.join(base, "lepton-app")
     previous = deployment(pkg) or {}
     files_dir = data_files_dir(base, pkg)
+    external_files, internal_files = split_device_files(args.get("files"))
+    args = {**args, "files": external_files}
     for rel in set(args.get("files") or {}) | set(previous.get("managed_config_files") or {}):
         target = os.path.realpath(os.path.join(files_dir, rel))
         if not _inside(target, os.path.realpath(files_dir)) or target == os.path.realpath(files_dir):
@@ -7084,7 +7245,8 @@ def configure_install(args, prep, moved):
         "scene_emul", int("adapter.scene_emul" in (recipe.get("patches") or []))))
     scene_room = float(scene_value) != 0
     write_launcher(anchor, base, pkg, title, appid, lepton, args.get("env"), hw_video, gamepad, bool(config_sync),
-                   static_openxr, scene_room, features)
+                   static_openxr, scene_room, features,
+                   internal_files=bool(internal_files or previous.get("managed_internal_files")))
     art_in = os.path.join(base, "incoming-artwork")
     art_moved = False
     if args.get("consume_artwork") and os.path.isdir(art_in):
@@ -7098,7 +7260,7 @@ def configure_install(args, prep, moved):
            "recipe": args.get("recipe"), "installed_by": "frameport",
            "static_openxr_loader": static_openxr,
            "hw_video_decode": hw_video, "steam_gamepad": gamepad, "config_sync": config_sync,
-           "scene_room": scene_room,
+           "scene_room": scene_room, "internal_files": internal_files,
            "agent_version": AGENT_VERSION, "time": time.time()}
     if previous.get("eye_base"):  # the runtime's eye size learned from an earlier start (device.config_sync)
         dep["eye_base"] = previous["eye_base"]
@@ -7123,8 +7285,15 @@ def configure_install(args, prep, moved):
     write_deployment(pkg, dep)
     if not scene_room:
         room_sync_worker(pkg)
+    internal = None
+    if internal_files or dep.get("managed_internal_files"):
+        try:  # the game isn't running (configure checks; an install replaced it): now when its folder exists
+            internal = apply_internal_files(pkg, dep)
+        except AgentError as exc:
+            internal = {"error": str(exc)}
     return {"ok": True, "base": base, "appid": appid, "moved_data_files": moved, "controller_models": models,
-            "config_sync": synced, "deployment": deployment_summary(dep), "refresh_rate": sync_refresh_rate(pkg, dep)}
+            "config_sync": synced, "internal_files": internal, "deployment": deployment_summary(dep),
+            "refresh_rate": sync_refresh_rate(pkg, dep)}
 
 
 # --------------------------------------------------------------- Steam Frame controller models (XR_FB_render_model)
@@ -12794,6 +12963,15 @@ def saves_ns_main(op, raw):
         return saves_put_session(args, sys.stdin.buffer, sys.stdout)
     if op == "move":
         return files_move_session(args, sys.stdout)
+    if op == "internal_files":
+        try:
+            res = internal_files_here(args["base"], check_pkg(args["package"]), args.get("files") or {},
+                                      args.get("managed") or {})
+            print(json.dumps({"ok": True, "result": res}))
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ok": False, "error": str(exc) if isinstance(exc, AgentError)
+                              else f"{type(exc).__name__}: {exc}"}))
+        return 0
     if op == "info":
         try:
             _pkg, _dep, roots = saves_context(args)
@@ -13474,6 +13652,9 @@ def main():
         return 0
     if len(sys.argv) >= 3 and sys.argv[1] == "_room_sync":
         print(json.dumps(room_sync_worker(sys.argv[2])))
+        return 0
+    if len(sys.argv) >= 3 and sys.argv[1] == "_internal_files":
+        internal_files_worker(sys.argv[2])
         return 0
     if len(sys.argv) >= 3 and sys.argv[1] == "_config_sync":
         config_sync_worker(sys.argv[2])

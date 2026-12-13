@@ -215,7 +215,7 @@ def installed_agent(monkeypatch, tmp_path):
     monkeypatch.setattr(agent, "container_running", lambda appid: False)
     monkeypatch.setattr(agent, "lepton_path", lambda: ("/lepton", None))
     monkeypatch.setattr(agent, "install_controller_models", lambda *a: {"ok": True})
-    monkeypatch.setattr(agent, "write_launcher", lambda *a: None)
+    monkeypatch.setattr(agent, "write_launcher", lambda *a, **k: None)
     monkeypatch.setattr(agent, "sync_game_config", lambda *a: {})
     return agent, base, dep
 
@@ -535,3 +535,22 @@ def test_agent_config_written_by_an_older_frameport_is_not_kept_as_the_users(mon
     # the recipe drops both: FramePort's file goes away, the user's own comes back
     agent.configure_install({"package": PKG, "title": "Example", "settings": {}, "files": {}}, prep, 0)
     assert not (files / "user.cfg").exists() and (files / "mine.cfg").read_text() == "users own\n"
+
+
+def test_agent_internal_device_files_go_to_the_apps_internal_storage(monkeypatch, tmp_path):
+    """GitHub #717: an "internal:" device file lands in lepton-data/internal/<pkg>, not in Android/data."""
+    agent, base, dep = installed_agent(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "as_owner", lambda: [])
+    monkeypatch.delenv("FRAMEPORT_SAVES_NS", raising=False)
+    (base / "lepton-data/internal" / PKG).mkdir(parents=True)
+    prep = {"base": str(base), "anchor": str(tmp_path / "Applications/quest-frame" / PKG), "appid": 42,
+            "lepton": "/lepton"}
+    res = agent.configure_install({"package": PKG, "title": "Example", "settings": {},
+                                   "files": {"internal:files/config.ini": "[game]\n"}}, prep, 0)
+    assert res["internal_files"]["written"] == ["files/config.ini"]
+    assert (base / "lepton-data/internal" / PKG / "files/config.ini").read_text() == "[game]\n"
+    external = base / "lepton-data/external/Android/data" / PKG / "files"
+    assert not any("internal" in p.name for p in external.iterdir())
+    saved = agent.deployment(PKG)
+    assert saved["internal_files"] == {"files/config.ini": "[game]\n"} and saved["managed_internal_files"]
+    assert not saved["managed_config_files"]

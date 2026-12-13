@@ -151,6 +151,8 @@ def needed_min_app(entry_dict: dict) -> str:
     from ..updates import parse_version
 
     versions = [str(entry_dict.get("min_app") or "")] + [v for k, v in FIELD_MIN_APP.items() if entry_dict.get(k)]
+    if any(str(k).startswith("internal:") for k in (entry_dict.get("device_files") or {})):
+        versions.append("1.4.3")  # device_files in the app's internal data (GitHub #717)
     versions = [v for v in versions if v]
     return max(versions, key=parse_version) if versions else ""
 

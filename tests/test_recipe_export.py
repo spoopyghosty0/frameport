@@ -63,6 +63,8 @@ def test_new_fields_need_a_newer_app():
     assert catalog.needed_min_app({"headset_model": "quest2"}) == "1.4.2"
     assert catalog.needed_min_app({"headset_model": "quest2", "min_app": "2.0.0"}) == "2.0.0"
     assert catalog.needed_min_app({"frame": ["frame.nodebug"]}) == ""
+    assert catalog.needed_min_app({"device_files": {"internal:files/config.ini": "x"}}) == "1.4.3"  # GitHub #717
+    assert catalog.needed_min_app({"device_files": {"user.cfg": "x"}}) == ""
     assert catalog.unusable_reason({"package": "a.b", "title": "x", "headset_model": "quest9"}) is not None
 
 
