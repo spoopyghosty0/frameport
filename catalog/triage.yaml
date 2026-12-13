@@ -588,6 +588,14 @@ signatures:
     question: Did the Vulkan game stop on its first frames?
     diagnosis: OVRPlugin enabled Quest Vulkan foveation but received no density image. For a first-frame failure, compare with Quest foveation suppressed. This message alone does not prove the crash cause; a null Unreal graphics pipeline can also follow an earlier fatal error.
     suggest: [adapter.hide_fb_foveation]
+  - id: quest-foveation-density-map-required
+    # GitHub #716 (Ghost Squad Evolution VR): the app's own Vulkan layer insists on Meta's foveation density-map images
+    # (XR_FB_foveation_vulkan), gets none from the Frame's runtime and crashes in its framebuffer setup
+    pattern: 'OpenXR did not provide the required Vulkan density map'
+    unless: 'hide_fb_foveation: filtering dispatcher extensions|per-game: hide_fb_foveation=[1-9]'
+    severity: error
+    diagnosis: The game requires Meta's Vulkan foveation images, which the Frame's runtime doesn't provide, and stops or crashes on its first frame. "Turn off Quest Vulkan foveation" hides Meta's foveation extensions so the game can take its path without them (live game setting, no rebuild); the game may still require them.
+    suggest: [adapter.hide_fb_foveation]
   - id: quest-foveation-dispatcher-loop
     # GitHub #729 (BONELAB): hide_fb_foveation=2 (dispatcher level) leaves OVRPlugin without XR_FB_foveation; the
     # session never synchronizes and the game recreates its XR loader every ~5 s

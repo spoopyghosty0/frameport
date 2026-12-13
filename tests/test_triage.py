@@ -694,6 +694,15 @@ def test_missing_quest_foveation_image_is_diagnostic():
     assert "quest-foveation-image-missing" not in {f.id for f in result.findings}
 
 
+def test_required_density_map_signature():  # GitHub #716 (Ghost Squad Evolution VR)
+    log = ("12-02 21:42:52.227  1178  1209 I gse     : [vulkan] initialization: "
+           "OpenXR did not provide the required Vulkan density map\n")
+    finding = next(f for f in triage(log, "EXITED").findings if f.id == "quest-foveation-density-map-required")
+    assert finding.severity == "error" and finding.suggest == ["adapter.hide_fb_foveation"]
+    hidden = log + "I FrameBridge: per-game: hide_fb_foveation=1 (Quest Vulkan foveation suppressed)\n"
+    assert "quest-foveation-density-map-required" not in {f.id for f in triage(hidden, "EXITED").findings}
+
+
 def test_foveation_dispatcher_loop_signature():  # GitHub #729 (BONELAB)
     log = ("I FrameBridge: hide_fb_foveation: filtering dispatcher instance extensions\n"
            "E OVRPlugin: UpdateFoveationProfile() failed: required extensions not enabled: XR_FB_foveation 0\n"

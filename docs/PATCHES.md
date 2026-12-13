@@ -2181,6 +2181,7 @@ Diagnostic for Vulkan games that fail on their first frames with missing Quest f
   - Value: int, default `0`.
   - Game settings → Troubleshooting → "Turn off Quest Vulkan foveation" (advanced): Off (`0`), On (`1`), Also in OVRPort's extension list (`2`).
 - **Suggested by launch-test signatures:**
+  - `quest-foveation-density-map-required` (error): The game requires Meta's Vulkan foveation images, which the Frame's runtime doesn't provide, and stops or crashes on its first frame. "Turn off Quest Vulkan foveation" hides Meta's foveation extensions so the game can take its path without them (live game setting, no rebuild); the game may still require them.
   - `quest-foveation-image-missing` (info): OVRPlugin enabled Quest Vulkan foveation but received no density image.
 - **Source:** [patches/settings.py](../src/frameport/patches/settings.py)
 
