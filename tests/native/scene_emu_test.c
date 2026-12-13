@@ -174,8 +174,12 @@ static int check_room(int expect_walls, int mesh_ok) {
         XR_SEMANTIC_LABELS_SUPPORT_ACCEPT_INVISIBLE_WALL_FACE_BIT_FB,
         "TABLE,OTHER,FLOOR,CEILING,WALL_FACE,INVISIBLE_WALL_FACE,WINDOW_FRAME"};
     XrSemanticLabelsFB labels={.type=XR_TYPE_SEMANTIC_LABELS_FB,.next=&support};
-    CHECK(emu_get_semantic_labels(SESSION,entities[volume].handle,&labels)==XR_SUCCESS && labels.bufferCountOutput==12);
-    char text[256]; labels.buffer=text; labels.bufferCapacityInput=2;
+    CHECK(emu_get_semantic_labels(SESSION,entities[volume].handle,&labels)==XR_SUCCESS && labels.bufferCountOutput==11);
+    // the count excludes the terminator (Meta's readers build the string from exactly that many bytes; #513)
+    char text[256]; memset(text,'#',sizeof(text)); labels.buffer=text; labels.bufferCapacityInput=11;
+    CHECK(emu_get_semantic_labels(SESSION,entities[volume].handle,&labels)==XR_SUCCESS && labels.bufferCountOutput==11 &&
+          !memcmp(text,"TABLE,OTHER#",12));  // exactly the capacity: nothing written past it
+    labels.bufferCapacityInput=2;
     CHECK(emu_get_semantic_labels(SESSION,entities[volume].handle,&labels)==XR_ERROR_SIZE_INSUFFICIENT);
     labels.bufferCapacityInput=sizeof(text);
     CHECK(emu_get_semantic_labels(SESSION,entities[volume].handle,&labels)==XR_SUCCESS && !strcmp(text,"TABLE,OTHER"));

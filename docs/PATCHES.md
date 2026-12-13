@@ -569,6 +569,7 @@ FramePort's layer between the game and the Steam Frame: fills in what the Frame 
   - `cube-swapchain-refused` (fatal): The game asked for a cube-map swapchain (for example an OVROverlay skybox or loading cube), which the Frame's runtime doesn't have.
   - `cylinder-menu-layers-rejected` (info): The runtime rejected a frame's layers once (XR_ERROR_LAYER_INVALID).
   - `graphics-requirements-missing` (fatal): The game can't start VR on the Frame; rebuild it with the current FramePort.
+  - `mruk-unrecognized-label` (error): The game's room library (Meta's MR Utility Kit) rejected the room's labels (floor, ceiling, walls), so it finds no floor and asks for a new room scan although FramePort hands it a scanned room.
   - `swapchain-rect-invalid` (fatal): The runtime rejects the game's frames, so it stops drawing (for example stuck at a "Waiting" box).
   - `time-conversion` (warning): The Frame's runtime lacks timespec time conversion; the current adapter build emulates it.
 - **Source:** [patches/frame/adapter.py](../src/frameport/patches/frame/adapter.py)

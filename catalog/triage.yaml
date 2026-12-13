@@ -23,6 +23,17 @@ signatures:
     severity: warning
     diagnosis: 'The game cannot discover a Meta room. Enable room layout (adapter.scene_emul), rebuild and reinstall for the updated extension shim, then save a room under Frame > Room.'
     suggest: [adapter.scene_emul]
+  - id: mruk-unrecognized-label
+    # GitHub #513 (RealVrFishing): MRUK's shared library builds each label string from exactly bufferCountOutput
+    # bytes; FrameBridge counted the terminator, so every label read "FLOOR\0" and MRUK found no floor
+    pattern: 'MRUK Shared: Unrecognized label: (?:FLOOR|CEILING|WALL_FACE|INVISIBLE_WALL_FACE|TABLE|GLOBAL_MESH)\b'
+    # FrameBridge builds with the fix log the label length ("(5 bytes; ...")
+    unless: 'scene: labels of entity \d+: [^\r\n]*\(\d+ bytes;'
+    severity: error
+    diagnosis: The game's room library (Meta's MR Utility Kit) rejected the room's labels (floor, ceiling, walls), so
+      it finds no floor and asks for a new room scan although FramePort hands it a scanned room. Fixed in newer
+      FramePort versions; update FramePort and rebuild the game ("Update on Frame").
+    suggest: [frame.adapter]
   - id: dynamic-resolution-foveation
     pattern: 'projection view [01](?: rect change)?:[^\r\n]*rect=(?:[1-9]\d*,\d+|0,[1-9]\d*) '
     # a rebuilt APK's foveation centring layer re-centres Valve's density map on the submitted rect (#394)

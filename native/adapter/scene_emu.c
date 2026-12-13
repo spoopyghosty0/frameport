@@ -548,20 +548,26 @@ static XRAPI_ATTR XrResult XRAPI_CALL scene_get_semantic_labels(XrSession sessio
     if (!entities[i].label[0]) return XR_ERROR_SPACE_COMPONENT_NOT_ENABLED_FB;
     char text[sizeof(entities[0].label)];
     scene_app_labels(entities[i].label, labels, text, sizeof(text));
-    uint32_t n = (uint32_t)strlen(text) + 1;
+    // The count is the label text's length without a terminator, as Meta's runtime reports it: Meta's own readers
+    // build the string from exactly that many bytes (MRUK's shared library, Meta's Unreal plugin: FString(count,
+    // buffer)) and then split it at the commas. With the terminator counted, the last label read "FLOOR\0" and MRUK
+    // refused every label ("MRUK Shared: Unrecognized label: FLOOR", then "No floor was found", GitHub #513). A
+    // terminator is still written when the buffer has room for it, for readers that take the buffer as a C string.
+    uint32_t n = (uint32_t)strlen(text);
     labels->bufferCountOutput = n;
     if (!labels->bufferCapacityInput) return XR_SUCCESS;
     if (labels->bufferCapacityInput < n) return XR_ERROR_SIZE_INSUFFICIENT;
     if (!labels->buffer) return XR_ERROR_VALIDATION_FAILURE;
     memcpy(labels->buffer, text, n);
+    if (labels->bufferCapacityInput > n) labels->buffer[n] = 0;
     static unsigned char logged[MAX_ENTITIES];  // diagnostics: what each entity is called for this app, once
     if (!logged[i]) {
         logged[i] = 1;
         const XrSemanticLabelsSupportInfoFB *support = NULL;
         for (const XrBaseInStructure *s = labels->next; s; s = s->next)
             if (s->type == XR_TYPE_SEMANTIC_LABELS_SUPPORT_INFO_FB) support = (const XrSemanticLabelsSupportInfoFB *)s;
-        LOG("scene: labels of entity %d: %s -> \"%s\" (app's labels: %s, flags 0x%llx)", i, entities[i].label, text,
-            support && support->recognizedLabels ? support->recognizedLabels : "none sent, legacy set",
+        LOG("scene: labels of entity %d: %s -> \"%s\" (%u bytes; app's labels: %s, flags 0x%llx)", i, entities[i].label,
+            text, n, support && support->recognizedLabels ? support->recognizedLabels : "none sent, legacy set",
             support ? (unsigned long long)support->flags : 0ULL);
     }
     return XR_SUCCESS;

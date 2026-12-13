@@ -799,3 +799,14 @@ def test_engine_library_not_installed():
     other = ('E AndroidRuntime: java.lang.UnsatisfiedLinkError: dlopen failed: '
              'library "libopenxr_loader_valve.so" not found\n')
     assert "engine-library-not-installed" not in [f.id for f in triage(other, "EXITED").findings]
+
+
+def test_mruk_unrecognized_labels_are_a_framebridge_label_count():
+    # GitHub #513: the terminator counted in bufferCountOutput made MRUK reject every label
+    old = ("09-28 17:39:06.000  1147  1174 I FrameBridge: scene: labels of entity 1: FLOOR -> \"FLOOR\" (app's labels: "
+           "DESK,FLOOR, flags 0x6)\n09-28 17:39:06.100  1147  1174 W Unity   : MRUK Shared: Unrecognized label: FLOOR\n")
+    finding = next(f for f in triage(LOG_OK + old, "RUNNING", "com.example.game").findings
+                   if f.id == "mruk-unrecognized-label")
+    assert finding.suggest == ["frame.adapter"]
+    fixed = old.replace('"FLOOR" (app', '"FLOOR" (5 bytes; app')
+    assert "mruk-unrecognized-label" not in {f.id for f in triage(LOG_OK + fixed, "RUNNING", "com.example.game").findings}
