@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include "grt.h"
@@ -40,6 +41,7 @@
 
 typedef struct lib {
     char name[128];   /* as requested (basename) */
+    char soname[128]; /* DT_SONAME ("" without one) */
     char path[512];
     uint32_t base;         /* load bias */
     uint32_t start, size;  /* mapped range */
@@ -68,6 +70,12 @@ static const char *const SYSTEM_LIBS[] = {
     "libvrapi.so", /* VrApi 1.x: translated by the host (host/vrapi.c); a game's own copy is the Oculus loader */
 };
 static lib system_lib = {.name = "libc.so", .refs = 1, .initialised = 1};
+/* VrApi as a library of its own, for games that ship their own libvrapi.so wrapper (wrapper_present): it looks the real
+ * functions up under its own name for Oculus' loader ("libvrapi_real.so", which the game's patch leaves out), and dlsym
+ * there must answer from the runtime's exports only: the global lookup system_lib does would hand the wrapper its own
+ * vrapi_* functions back (endless recursion: Smash Hit VR Remastered's community patch, frame.smashhit_remastered) */
+static lib vrapi_lib = {.name = "libvrapi.so", .refs = 1, .initialised = 1};
+static int runtime_lib(const lib *l) { return l == &system_lib || l == &vrapi_lib; }
 
 static lib *libs, *libs_tail;
 static pthread_mutex_t lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
@@ -76,6 +84,15 @@ static __thread int err_set;
 static const char *lib_dir = ".";
 
 void loader_set_dir(const char *dir) { lib_dir = dir; }
+const char *loader_dir(void) { return lib_dir; }
+
+/* the game ships its own VrApi wrapper as guest code (lib/<abi>/libvrapi.a32.so, put there by its game patch) */
+static int wrapper_present(void)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/libvrapi.a32.so", lib_dir);
+    return access(path, R_OK) == 0;
+}
 
 static void vset_error(int log, const char *fmt, va_list ap)
 {
@@ -131,7 +148,7 @@ static int sym_defined(const Elf32_Sym *s)
 /* a defined, exported symbol of l, or NULL */
 static const Elf32_Sym *lib_lookup(const lib *l, const char *name)
 {
-    if (l == &system_lib) return NULL;
+    if (runtime_lib(l)) return NULL;
     if (l->gnu_hash) {
         const uint32_t *g = l->gnu_hash;
         uint32_t nbuckets = g[0], symoffset = g[1], bloom_size = g[2], bloom_shift = g[3];
@@ -165,7 +182,7 @@ static const Elf32_Sym *lib_lookup(const lib *l, const char *name)
 /* address of name in l (or the runtime's exports for system libraries), 0 if absent */
 static uint32_t lib_sym_addr(const lib *l, const char *name)
 {
-    if (l == &system_lib) return grt_export(name);
+    if (runtime_lib(l)) return grt_export(name);
     const Elf32_Sym *s = lib_lookup(l, name);
     return s ? l->base + s->st_value : 0;
 }
@@ -481,10 +498,19 @@ static void init_lib(lib *l)
     }
 }
 
+/* by the name it was loaded as; with the game setting fp.a32.soname_match=1 (libfp_a32_props.so) also by DT_SONAME,
+ * as bionic does: Smash Hit VR Remastered's patch ships five engines, all SONAME libsmashhit.so and each listing that
+ * name as needed, and its wrapper dlopens it to reach the running engine; by file name that loaded a second, unused
+ * engine (the wrapper's button injection went there) */
 static lib *find_loaded(const char *base)
 {
+    static int by_soname = -1;
+    if (by_soname < 0) {
+        const char *v = grt_property_override("fp.a32.soname_match");
+        by_soname = v && !strcmp(v, "1");
+    }
     for (lib *l = libs; l; l = l->next)
-        if (!strcmp(l->name, base)) return l;
+        if (!strcmp(l->name, base) || (by_soname && l->soname[0] && !strcmp(l->soname, base))) return l;
     return NULL;
 }
 
@@ -496,11 +522,14 @@ static lib *load_lib(const char *name)
         l->refs++;
         return l;
     }
-    /* VrApi is always the runtime's: lib/ may hold a host libvrapi.so of that name (the app's Java side loads one) */
-    if (!strcmp(base, "libvrapi.so")) return &system_lib;
+    /* VrApi is the runtime's (lib/ may hold a host libvrapi.so of that name: the app's Java side loads one), unless the
+     * game ships its own wrapper as guest code: then that loads, and the runtime's VrApi answers the wrapper's own name
+     * for Oculus' loader (any other missing libvrapi*) */
     char path[512];
+    if (!strcmp(base, "libvrapi.so") && !wrapper_present()) return &system_lib;
     int fd = open_lib(name, path, sizeof path);
     if (fd < 0) {
+        if (!strncmp(base, "libvrapi", 8) && wrapper_present()) return &vrapi_lib;
         if (is_system(base)) return &system_lib;
         size_t nl = strlen(name);
         if (nl > 7 && !strcmp(name + nl - 7, ".dll.so")) set_error_quiet("dlopen failed: library \"%s\" not found", name);
@@ -519,9 +548,11 @@ static lib *load_lib(const char *name)
     }
     uint32_t rel = 0, relsz = 0, jmprel = 0, jmprelsz = 0, arel = 0, arelsz = 0, relr = 0, relrsz = 0;
     int nneeded = 0;
+    uint32_t soname = 0xffffffffu;
     for (Elf32_Dyn *d = l->dyn; d->d_tag != DT_NULL; d++) {
         uint32_t v = d->d_un.d_val;
         switch (d->d_tag) {
+        case DT_SONAME: soname = v; break;
         case DT_SYMTAB: l->symtab = (const Elf32_Sym *)(uintptr_t)(l->base + v); break;
         case DT_STRTAB: l->strtab = (const char *)(uintptr_t)(l->base + v); break;
         case DT_HASH: l->hash = (const uint32_t *)(uintptr_t)(l->base + v); break;
@@ -541,6 +572,7 @@ static lib *load_lib(const char *name)
         }
     }
     if (l->hash) l->nsyms = l->hash[1];
+    if (soname != 0xffffffffu && l->strtab) snprintf(l->soname, sizeof l->soname, "%s", l->strtab + soname);
     /* published before its dependencies load: a cycle finds it instead of loading it twice */
     if (libs_tail) libs_tail->next = l;
     else libs = l;
@@ -586,6 +618,8 @@ void *grt_dlsym(void *handle, const char *name)
     if (handle == RTLD_DEFAULT || handle == RTLD_NEXT || handle == &system_lib) {
         for (lib *l = libs; l && !a; l = l->next) a = lib_sym_addr(l, name);
         if (!a) a = grt_export(name);
+    } else if (handle == &vrapi_lib) {
+        a = grt_export(name);
     } else {
         a = resolve(handle, name);
     }
@@ -640,7 +674,7 @@ uint32_t *grt_list_symbols(void *handle, const char *prefix)
     size_t plen = strlen(prefix), n = 0, cap = 16;
     uint32_t *v = malloc(cap * 8);
     pthread_mutex_lock(&lock);
-    if (l && l != &system_lib) {
+    if (l && !runtime_lib(l)) {
         uint32_t ns = lib_nsyms(l);
         for (uint32_t k = 1; k < ns; k++) {
             const Elf32_Sym *s = &l->symtab[k];

@@ -109,3 +109,53 @@ void SHA1Final(uint8_t digest[20], SHA1_CTX *ctx)
 
 void __google_potentially_blocking_region_begin(void) {}
 void __google_potentially_blocking_region_end(void) {}
+
+/* Per-game answers (lib/<abi>/libfp_a32_props.so: a text file under a library name, so Android extracts it next to the
+ * libraries, like FrameBridge's libframe_settings.so), one "name=value" per line, written by a game patch
+ * (frame.smashhit_remastered: ro.product.model, which Lepton's image fixes at "Lepton", picks the community patch's
+ * engine profile). Without the file nothing changes: every property is bionic's answer. Names starting fp.a32. are the
+ * bridge's own per-game switches (fp.a32.soname_match, fp.a32.back_short_press), not properties. */
+#include <pthread.h>
+#include <string.h>
+#include <sys/system_properties.h>
+#include "grt.h"
+
+#define MAX_PROPS 16
+static struct { char name[PROP_NAME_MAX]; char value[PROP_VALUE_MAX]; } props[MAX_PROPS];
+static int nprops;
+
+static void load_props(void)
+{
+    char path[512], line[PROP_NAME_MAX + PROP_VALUE_MAX + 2];
+    snprintf(path, sizeof path, "%s/libfp_a32_props.so", loader_dir());
+    FILE *f = fopen(path, "re");
+    if (!f) return;
+    while (nprops < MAX_PROPS && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        char *eq = strchr(line, '=');
+        if (!eq || eq == line || (size_t)(eq - line) >= PROP_NAME_MAX) continue;
+        *eq = 0;
+        snprintf(props[nprops].name, PROP_NAME_MAX, "%s", line);
+        snprintf(props[nprops].value, PROP_VALUE_MAX, "%s", eq + 1);
+        grt_log(4, "a32rt", "game setting %s = \"%s\"", props[nprops].name, props[nprops].value);
+        nprops++;
+    }
+    fclose(f);
+}
+
+const char *grt_property_override(const char *name)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, load_props);
+    for (int i = 0; name && i < nprops; i++)
+        if (!strcmp(props[i].name, name)) return props[i].value;
+    return NULL;
+}
+
+int grt_system_property_get(const char *name, char *value)
+{
+    const char *o = strncmp(name ? name : "", "fp.a32.", 7) ? grt_property_override(name) : NULL;
+    if (!o) return __system_property_get(name, value);
+    snprintf(value, PROP_VALUE_MAX, "%s", o);
+    return (int)strlen(value);
+}

@@ -243,6 +243,15 @@ signatures:
       versions; update FramePort and rebuild the game ("Update on Frame").
     suggest: [frame.a32_bridge]
     supersedes: [native-crash]
+  - id: smashhit-remastered-wrapper
+    # Smash Hit VR Remastered's community patch on the 32-bit bridge without frame.smashhit_remastered: its libvrapi.so
+    # wrapper isn't loaded (libentry: "could not access VrApi shim state") and the game picks its Quest Pro engine
+    pattern: 'SHPRO\s*: WARNING: could not access VrApi shim state'
+    severity: warn
+    diagnosis: Smash Hit VR's community patch (SmashHitVR_Remastered.apk) runs without its own VrApi wrapper and with
+      the wrong headset version, so the picture warps when you turn your head and the trigger may not throw. Its game
+      patch keeps the wrapper and gives the game the Frame's field of view.
+    suggest: [frame.smashhit_remastered]
   - id: a32-video-ndk
     pattern: 'AndroidMediaNDK could not load symbol AMedia\w+|GetDirectBufferAddress: buffer at 0x[0-9a-f]+ is outside the guest''s reach'
     severity: error

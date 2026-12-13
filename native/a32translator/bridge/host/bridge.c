@@ -446,6 +446,7 @@ A32B_API int a32b_init(JavaVM *vm, const char *libdir)
     signals_init();
     static char rt[PATH_MAX], dir[PATH_MAX];
     snprintf(dir, sizeof dir, "%s", libdir);
+    g_lib_dir = dir;
     snprintf(rt, sizeof rt, "%s/liba32rt.so", libdir);
     char *argv[] = {rt, dir, NULL};
     load_args la = {rt, NULL, 2, argv, environ};

@@ -7,9 +7,12 @@
  * guest got from the GL thunks. Each frame's layers become projection layers (the old API had no other kind). */
 #include <android/asset_manager_jni.h>
 #include <dlfcn.h>
+#include <limits.h>
 #include <math.h>
 #include <time.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "imports_internal.h"
 
 /* ---------------------------------------------------------------- the 64-bit API (native/vrapi-bridge/abi.h) */
@@ -656,12 +659,41 @@ void imp_vrapi_GetSystemPropertyInt(a32_cpu *c, argreader *R)
     ret32(c, (uint32_t)v);
 }
 
+const char *g_lib_dir;
+
+/* a per-game setting of the bridge (fp.a32.<key> in lib/<abi>/libfp_a32_props.so, written by a game patch), or NULL.
+ * The file is read once; the guest runtime reads the same file for its property answers (guest/compat.c). */
+static const char *game_setting(const char *key)
+{
+    static char lines[16][96];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        char path[PATH_MAX];
+        FILE *f = g_lib_dir ? (snprintf(path, sizeof path, "%s/libfp_a32_props.so", g_lib_dir), fopen(path, "re")) : NULL;
+        while (f && n < 16 && fgets(lines[n], sizeof lines[n], f)) {
+            lines[n][strcspn(lines[n], "\r\n")] = 0;
+            if (!strncmp(lines[n], "fp.a32.", 7) && strchr(lines[n], '=')) n++;
+        }
+        if (f) fclose(f);
+    }
+    size_t k = strlen(key);
+    for (int i = 0; i < n; i++)
+        if (!strncmp(lines[i] + 7, key, k) && lines[i][7 + k] == '=') return lines[i] + 8 + k;
+    return NULL;
+}
+
 void imp_vrapi_GetSystemPropertyFloat(a32_cpu *c, argreader *R)
 {
     uint32_t jp = rd32(R);
     int prop = (int)rd32(R);
     j64 j = java_of(jp);
     float v = bridge() && B.GetSystemPropertyFloat ? B.GetSystemPropertyFloat(&j, prop) : 0.0f;
+    /* VRAPI_SYS_PROP_BACK_BUTTON_SHORTPRESS_TIME: the 64-bit bridge answers 0, so a game that times its back button
+     * against it never sees a short press. Per game (fp.a32.back_short_press, Oculus' runtime: 0.25 s): Smash Hit VR
+     * Remastered's pause */
+    const char *sp = prop == 13 ? game_setting("back_short_press") : NULL;
+    if (sp && v <= 0) v = strtof(sp, NULL);
     bridge_log(ANDROID_LOG_INFO, "vrapi_GetSystemPropertyFloat(%d) -> %g", prop, (double)v);
     retf(c, v);
 }
@@ -1109,6 +1141,10 @@ void imp_vrapi_GetCurrentInputState(a32_cpu *c, argreader *R)
     if (api_has(15)) st32(out + 44, (touched ? 0x10u /* ovrTouch_TrackPad */ : 0) | (st.IndexTrigger > 0.05f ? 0x40u : 0));
     ret32(c, 0);
 }
+
+/* Oculus' 1.1.x loader also exports vrapi_GetCurrentInputState2, the same call (both are trampolines into one runtime
+ * entry); Smash Hit VR Remastered's patched libvrapi.so resolves it next to vrapi_GetCurrentInputState */
+void imp_vrapi_GetCurrentInputState2(a32_cpu *c, argreader *R) { imp_vrapi_GetCurrentInputState(c, R); }
 
 /* (ovr, deviceID, double time, ovrTracking *): the double takes r2:r3, the pointer is on the stack */
 void imp_vrapi_GetInputTrackingState(a32_cpu *c, argreader *R)
