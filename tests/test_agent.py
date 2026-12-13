@@ -2830,3 +2830,45 @@ def test_theater_hold_is_taken_at_the_launcher_start(monkeypatch, tmp_path):
     assert setting.on is False
     assert (tmp_path / ".local/share/frameport/theater-holds/4242").exists()
     assert a.theater_settle("4242") == "theater mode back on"
+
+
+def test_fex_config_merged_into_protons_file(monkeypatch, tmp_path):
+    """pcvr.x87_precision / pcvr.mono_modded (PR #693): Proton writes compatdata/proton-fex-config.json afresh at every
+    start unless FEX_APP_CONFIG is set, so launch.sh merges the game's keys into it (Proton's other content stays)
+    and exports FEX_APP_CONFIG; without keys there is no such line."""
+    a = load_agent(monkeypatch, tmp_path)
+    monkeypatch.setattr(a, "compat_command", lambda d: ["/proton", "waitforexitandrun"])
+    anchor, base = tmp_path / "anchor", tmp_path / "base"
+    anchor.mkdir()
+    tool = {"dir": "/tools/proton", "name": "Proton 11"}
+    a.write_proton_launcher(str(anchor), str(base), "rift.game", "Game", 123, tool, "Game.exe", False, {})
+    assert "FEX_APP_CONFIG" not in (anchor / "launch.sh").read_text()
+    keys = {"X87ReducedPrecision": "0", "MonoHacks": "0", "bad key": "1", "Evil": "$(reboot)"}
+    a.write_proton_launcher(str(anchor), str(base), "rift.game", "Game", 123, tool, "Game.exe", False, {},
+                            fex_config=keys)
+    text = (anchor / "launch.sh").read_text()
+    line = next(ln for ln in text.splitlines() if " _fex_config " in ln)
+    assert '\'{"MonoHacks":"0","X87ReducedPrecision":"0"}\'' in line and "reboot" not in text
+    assert 'export FEX_APP_CONFIG="$STEAM_COMPAT_DATA_PATH/proton-fex-config.json"' in line
+    assert text.index(" _fex_config ") > text.index('mkdir -p "$STEAM_COMPAT_DATA_PATH"') and text.index(
+        " _fex_config ") < text.index("exec ")
+    subprocess.run(["bash", "-n", str(anchor / "launch.sh")], check=True)
+
+    cfg = tmp_path / "compatdata" / "proton-fex-config.json"
+    # first start: no file yet
+    out = a.merge_fex_config(str(cfg), {"X87ReducedPrecision": "0"}, env={})
+    assert out == {"Config": {"X87ReducedPrecision": "0"}, "ThunksDB": {}}
+    # Proton's own file (Steam's per-app FEX settings, an AppOverrides profile): kept, only the game's keys change
+    cfg.write_text(json.dumps({"Config": {"TSOEnabled": "1", "X87ReducedPrecision": "1"}, "ThunksDB": {"GL": 1},
+                               "AppOverrides": {"setup*": {"X87ReducedPrecision": "0"}}}))
+    a.merge_fex_config(str(cfg), {"X87ReducedPrecision": "0", "MonoHacks": "0"},
+                       env={"STEAM_FEX_MULTIBLOCK": "0", "PROTON_LOG": "1"})
+    got = json.loads(cfg.read_text())
+    assert got == {"Config": {"TSOEnabled": "1", "X87ReducedPrecision": "0", "MonoHacks": "0", "Multiblock": "0",
+                              "SilentLog": "0"},
+                   "ThunksDB": {"GL": 1}, "AppOverrides": {"setup*": {"X87ReducedPrecision": "0"}}}
+    # Steam's override string wins like in Proton; a broken file starts over
+    a.merge_fex_config(str(cfg), {}, env={"STEAM_COMPAT_FEX_CONFIG": "TSOEnabled:0,Multiblock:1"})
+    assert json.loads(cfg.read_text())["Config"]["TSOEnabled"] == "0"
+    cfg.write_text("{broken")
+    assert a.merge_fex_config(str(cfg), {"MonoHacks": "0"}, env={})["Config"] == {"MonoHacks": "0"}

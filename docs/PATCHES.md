@@ -2,7 +2,7 @@
 
 # Patches
 
-Every patch and game setting FramePort knows: 222 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
+Every patch and game setting FramePort knows: 224 entries in 5 groups. A game's recipe is its chosen patches and settings; tested games get theirs from the catalog ([GAMES.md](GAMES.md)), and other games get the patches FramePort suggests from its analysis. You change them on the game page under Customize.
 
 Each entry says what the patch does, whether it changes the APK or only the install, when FramePort suggests it, its options, the catalog games whose recipe names it and the launch-test signatures that suggest it. Patches that are on by default are on for every game, so the catalog rarely names them.
 
@@ -14,7 +14,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 - [Steam Frame patches](#group-frame) (78)
 - [Game settings](#group-adapter) (91)
 - [Files and settings on the Frame](#group-device) (15)
-- [PC VR (Proton and Revive)](#group-pcvr) (13)
+- [PC VR (Proton and Revive)](#group-pcvr) (15)
 
 ## Index
 
@@ -231,6 +231,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Show the app's Android window (for typing)](#device-text_input_window) | `device.text_input_window` | Files and settings on the Frame | 188 |
 | [Launch options (SteamVR or OpenXR)](#pcvr-launch_args) | `pcvr.launch_args` | PC VR (Proton and Revive) | 2 |
 | [Provide the Oculus runtime from Revive (Frame)](#pcvr-libovr_redirect) | `pcvr.libovr_redirect` | PC VR (Proton and Revive) |  |
+| [Unity Mono with mods (IPA, Harmony, MonoMod)](#pcvr-mono_modded) | `pcvr.mono_modded` | PC VR (Proton and Revive) |  |
 | [No Unreal crash reporter](#pcvr-no_crash_reporter) | `pcvr.no_crash_reporter` | PC VR (Proton and Revive) |  |
 | [Patch Oculus detection for Unreal (Frame)](#pcvr-oculus_unreal) | `pcvr.oculus_unreal` | PC VR (Proton and Revive) |  |
 | [Extra Proton settings (Frame)](#pcvr-proton_env) | `pcvr.proton_env` | PC VR (Proton and Revive) |  |
@@ -241,6 +242,7 @@ Link to an entry with its id, dots replaced by dashes: `PATCHES.md#frame-unity_t
 | [Revive: SteamVR (OpenVR) backend on PC](#pcvr-revive_openvr) | `pcvr.revive_openvr` | PC VR (Proton and Revive) |  |
 | [Automatic SteamVR performance settings (this PC)](#pcvr-steamvr_tuning) | `pcvr.steamvr_tuning` | PC VR (Proton and Revive) | 5 |
 | [SteamVR overlay app (Frame)](#pcvr-vr_overlay) | `pcvr.vr_overlay` | PC VR (Proton and Revive) |  |
+| [Full-precision x87 (FEX, old Unity games)](#pcvr-x87_precision) | `pcvr.x87_precision` | PC VR (Proton and Revive) |  |
 | [Frame OpenXR compatibility layer](#pcvr-xr_timefix) | `pcvr.xr_timefix` | PC VR (Proton and Revive) | 6 |
 
 ## <a id="group-overport"></a>Patches from OVRPort
@@ -3204,6 +3206,19 @@ Points Oculus games at Revive on the Frame.
 
 > On the Frame, place Revive's runtime (FramePort's Revive, or the repack's bundled LibRevive) where the game's Oculus SDK looks for LibOVRRT so it can load a VR runtime (pure runtime substitution — what Revive's LoadLibrary hook does on Windows; that hook doesn't work under Proton on the Frame). It does NOT bypass the Oculus runtime signature check: a game that verifies the runtime's signature will still refuse it. Ignored on this PC (Revive's hook handles it there).
 
+### <a id="pcvr-mono_modded"></a>Unity Mono with mods (IPA, Harmony, MonoMod)
+
+For old Unity games with mods: keeps the Frame's x86 emulator from breaking the mods' patched code.
+
+- `pcvr.mono_modded` · experimental
+- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Suggested by launch-test signatures:**
+  - `fex-x87-crash` (info): The game jumped into FEX's no-execute region, so it crashes (C0000005).
+- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
+
+> For old Unity 5.x Mono games with runtime-patching mods (IPA, Harmony, MonoMod, BepInEx on Mono): turns off FEX's MonoHacks, which break methods patched at runtime (FEX #6127), and sets MONO_DEBUG=explicit-null-checks, so Mono tests for null itself instead of relying on access faults, which FEX doesn't resume correctly (an endless stream of access violations on one heap page). Usually together with pcvr.x87_precision. Applied with Update on Frame.
+
 ### <a id="pcvr-no_crash_reporter"></a>No Unreal crash reporter
 
 Stops Unreal's crash reporter, which can block the game from starting.
@@ -3342,6 +3357,19 @@ Lets SteamVR on the Frame show this overlay app over your games (and start it wi
 - **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
 
 > For overlay apps (fpsVR, wrist watches and other SteamVR add-ons that draw over games instead of being a game): FramePort registers the app with the Frame's SteamVR, which draws its overlays over whatever you play there, Quest and PC VR games alike. With 'start with SteamVR' on, SteamVR starts it by itself (also after a restart); otherwise start it from the library. It isn't launch-tested (it shows nothing without a game). Ignored on this PC.
+
+### <a id="pcvr-x87_precision"></a>Full-precision x87 (FEX, old Unity games)
+
+Keeps old Unity games from crashing a few seconds after start under the Frame's x86 emulator (slower floating-point math).
+
+- `pcvr.x87_precision` · experimental
+- **Changes:** Applied when the PC VR game is installed or started; no rebuild.
+- **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
+- **Suggested by launch-test signatures:**
+  - `fex-x87-crash` (info): The game jumped into FEX's no-execute region, so it crashes (C0000005).
+- **Source:** [patches/pcvr.py](../src/frameport/patches/pcvr.py)
+
+> Runs the game's 32-bit x87 floating-point code at full precision in FEX (X87ReducedPrecision=0 in the game's Proton FEX config). FEX's fast reduced-precision x87 mode breaks the Mono runtime of old Unity 5.x games: about 12 s after start the game jumps into FEX's no-execute region and dies (C0000005, 'NoExec instruction in entry block' in launch.log). Slower floating-point code; applied with Update on Frame.
 
 ### <a id="pcvr-xr_timefix"></a>Frame OpenXR compatibility layer
 

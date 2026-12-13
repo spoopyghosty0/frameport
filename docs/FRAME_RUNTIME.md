@@ -304,6 +304,11 @@ Lua error text. `Unknown Platform` also appears after this crash is fixed, so it
 - The command Steam runs is built from each tool's `toolmanifest.vdf` (`commandline`, `require_tool_appid`):
   `<SLR4-arm64>/_v2-entry-point --verb=waitforexitandrun -- <Proton>/proton waitforexitandrun <exe>`.
 - Proton sets up VR (vrclient/wineopenxr registry) only when `SteamGameId` is set (steam_helper `setup_vr_registry`).
+- Proton (ARM64) runs x86 code through FEX inside Wine and writes `compatdata/proton-fex-config.json` from scratch at
+  every start (`init_session`: `STEAM_FEX_TSOENABLED`/`STEAM_FEX_MULTIBLOCK`/`STEAM_COMPAT_FEX_CONFIG`, `SilentLog`,
+  its own per-appid `AppOverrides`), then exports `FEX_APP_CONFIG` to it; when `FEX_APP_CONFIG` is already set it
+  writes nothing. Per-game FEX keys (`pcvr.x87_precision`, `pcvr.mono_modded`) therefore go into that file from
+  launch.sh with `FEX_APP_CONFIG` exported (agent `merge_fex_config`; Proton source, experimental_11.0, 2026-12).
 - Host OpenXR runtime for Linux processes: `~/.config/openxr/1/active_runtime.json` → `/opt/steamvr/steamxr_linuxarm64.json`
   ("SteamVR", `bin/linuxarm64/vrclient.so`); implicit API layer `XrApiLayer_VALVE_fdm_injection`.
 - The "Steam" VR games in the Frame's library (Pistol Whip, Job Simulator, SUPERHOT VR) are APKs run by Lepton, not

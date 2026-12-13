@@ -1169,19 +1169,35 @@ def test_hybrid_panel_apps_get_the_android_window(monkeypatch):
     assert installer.deployment_recipe(Recipe(package="yt", patches=window))["flat_launcher"]
     assert "flat_launcher" not in installer.deployment_recipe(Recipe(package="padel", patches=window))
 
-def test_fex_setup():
-    from frameport.patches.pcvr import fex_setup, launch_env
 
-    on = Recipe(package="rift.testgame", patches={"pcvr.x87_precision": {}})
-    out = fex_setup(on)
-    assert "X87ReducedPrecision" in out and "proton-fex-config.json" in out
-    assert fex_setup(Recipe(package="rift.testgame", patches={})) == ""
+def test_fex_config_patches():
+    """pcvr.x87_precision / pcvr.mono_modded: FEX config keys for the launcher (merged into Proton's FEX config by the
+    agent), MONO_DEBUG for modded Mono games; both registered, opt-in, Rift games only."""
+    from frameport.patches import base
+    from frameport.patches.pcvr import fex_config, launch_env
+
+    base.load_all()
+    for pid in ("pcvr.x87_precision", "pcvr.mono_modded"):
+        p = base.get(pid)
+        assert p.experimental and p.stage == "install"
+    assert fex_config(Recipe(package="rift.testgame", patches={})) == {}
+    assert fex_config(Recipe(package="rift.testgame", patches={"pcvr.x87_precision": {}})) == {
+        "X87ReducedPrecision": "0"}
     modded = Recipe(package="rift.testgame", patches={"pcvr.mono_modded": {}})
-    mout = fex_setup(modded)
-    assert "MonoHacks" in mout and "proton-fex-config.json" in mout
-    env = launch_env(modded)
-    assert env.get("MONO_DEBUG") == "explicit-null-checks"
+    assert fex_config(modded) == {"MonoHacks": "0"}
+    assert launch_env(modded).get("MONO_DEBUG") == "explicit-null-checks"
+    assert "MONO_DEBUG" not in launch_env(Recipe(package="rift.testgame", patches={"pcvr.x87_precision": {}}))
     both = Recipe(package="rift.testgame", patches={"pcvr.x87_precision": {}, "pcvr.mono_modded": {}})
-    bout = fex_setup(both)
-    assert "X87ReducedPrecision" in bout and "MonoHacks" in bout
+    assert fex_config(both) == {"X87ReducedPrecision": "0", "MonoHacks": "0"}
 
+
+def test_fex_x87_crash_triage():
+    from frameport.validate.triage import triage
+
+    log = ("0130:err:seh:NtRaiseException Exception frame is not in stack limits => unable to dispatch exception.\n"
+           "FEX: NoExec instruction in entry block 0x7fffffb505a8\n")
+    found = [f for f in triage(log, "EXITED", "rift.vr_kanojo").findings if f.id == "fex-x87-crash"]
+    assert [(f.severity, f.suggest) for f in found] == [("info", ["pcvr.x87_precision", "pcvr.mono_modded"])]
+    wine_only = "0130:err:seh:NtRaiseException Exception frame is not in stack limits => unable to dispatch.\n"
+    assert not [f for f in triage(wine_only, "EXITED", "rift.x").findings if f.id == "fex-x87-crash"]
+    assert not [f for f in triage(log, "EXITED", "com.example.quest").findings if f.id == "fex-x87-crash"]

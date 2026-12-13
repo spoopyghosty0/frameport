@@ -1054,6 +1054,11 @@
   "title": "Provide the Oculus runtime from Revive (Frame)",
   "group": "PC VR (Proton and Revive)"
  },
+ "pcvr.mono_modded": {
+  "anchor": "pcvr-mono_modded",
+  "title": "Unity Mono with mods (IPA, Harmony, MonoMod)",
+  "group": "PC VR (Proton and Revive)"
+ },
  "pcvr.no_crash_reporter": {
   "anchor": "pcvr-no_crash_reporter",
   "title": "No Unreal crash reporter",
@@ -1102,6 +1107,11 @@
  "pcvr.vr_overlay": {
   "anchor": "pcvr-vr_overlay",
   "title": "SteamVR overlay app (Frame)",
+  "group": "PC VR (Proton and Revive)"
+ },
+ "pcvr.x87_precision": {
+  "anchor": "pcvr-x87_precision",
+  "title": "Full-precision x87 (FEX, old Unity games)",
   "group": "PC VR (Proton and Revive)"
  },
  "pcvr.xr_timefix": {

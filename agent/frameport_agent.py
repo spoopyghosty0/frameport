@@ -7727,8 +7727,67 @@ def install_xr_layer(base):
 OCULUS_HMD_HELPER = "fp_oculushmd.exe"
 
 
+# FEX settings for one game (pcvr.x87_precision, pcvr.mono_modded). Proton (ARM64) writes
+# compatdata/proton-fex-config.json from scratch at every start (init_session: its STEAM_FEX_* translation), unless
+# FEX_APP_CONFIG is already set: then it uses that file as it is. So the launcher merges the game's keys into the
+# existing file (Proton's last one: its other keys stay) and exports FEX_APP_CONFIG to it. Without the patches the line
+# is gone, Proton writes the file afresh and the keys are gone with it.
+FEX_CONFIG_LINE = ('if python3 {agent_q} _fex_config "$STEAM_COMPAT_DATA_PATH/proton-fex-config.json" {keys_q} '
+                   '>>"$base/fex-config.log" 2>&1 9>&-; then '
+                   'export FEX_APP_CONFIG="$STEAM_COMPAT_DATA_PATH/proton-fex-config.json"; fi  # FramePort: FEX')
+FEX_CONFIG_KEY = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+FEX_CONFIG_VALUE = re.compile(r"[A-Za-z0-9._-]*")
+
+
+def fex_config_keys(keys):
+    """The {key: value} FEX config strings a recipe may set (anything else is dropped)."""
+    return {str(k): str(v) for k, v in (keys or {}).items()
+            if FEX_CONFIG_KEY.fullmatch(str(k)) and FEX_CONFIG_VALUE.fullmatch(str(v))}
+
+
+def fex_config_line(keys):
+    keys = fex_config_keys(keys)
+    if not keys:
+        return ""
+    return FEX_CONFIG_LINE.format(agent_q=shlex.quote(os.path.abspath(__file__)),
+                                  keys_q=shlex.quote(json.dumps(keys, sort_keys=True, separators=(",", ":"))))
+
+
+def merge_fex_config(path, keys, env=None):
+    """Write `keys` into the Config of Proton's FEX app config at `path`, keeping its other content. Proton skips its
+    own write when FEX_APP_CONFIG is set, so its environment translation (STEAM_FEX_TSOENABLED, STEAM_FEX_MULTIBLOCK,
+    STEAM_COMPAT_FEX_CONFIG, SilentLog with PROTON_LOG) is repeated here."""
+    env = os.environ if env is None else env
+    try:
+        with open(path) as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        cfg = None
+    if not isinstance(cfg, dict):
+        cfg = {"Config": {}, "ThunksDB": {}}
+    if not isinstance(cfg.get("Config"), dict):
+        cfg["Config"] = {}
+    cfg.setdefault("ThunksDB", {})
+    conf = cfg["Config"]
+    for var, key in (("STEAM_FEX_TSOENABLED", "TSOEnabled"), ("STEAM_FEX_MULTIBLOCK", "Multiblock")):
+        if var in env:
+            conf[key] = env[var]
+    override = env.get("STEAM_COMPAT_FEX_CONFIG")
+    if override:
+        conf["TSOEnabled"] = "1" if "TSOEnabled:1" in override else "0"
+        conf["Multiblock"] = "1" if "Multiblock:1" in override else "0"
+    if "PROTON_LOG" in env:
+        conf["SilentLog"] = "0"
+    conf.update(fex_config_keys(keys))
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(path + ".tmp", path)
+    return cfg
+
+
 def write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive, env, xr_layer=False, game_args=(),
-                          oculus_hmd=False, vr=True, fex_setup=""):
+                          oculus_hmd=False, vr=True, fex_config=None):
     exe = os.path.join(base, "game", exe_rel)
     prefix = compat_command(tool["dir"])
     injector = os.path.join(base, "revive", "ReviveInjector.exe")
@@ -7748,7 +7807,7 @@ def write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive
     workdir = os.path.dirname(exe_rel)
     text = LAUNCH_PROTON_SH.format(
         title=title.replace("\n", " "), pkg=pkg, base_q=shlex.quote(base), appid=appid, steam_q=shlex.quote(STEAM),
-        tool=tool["name"], extra_env=extra, fex_setup=fex_setup,
+        tool=tool["name"], extra_env=extra, fex_setup=fex_config_line(fex_config),
         workdir=("/" + shlex.quote(workdir)) if workdir else "",
         # Proton sets up VR (vrclient, wineopenxr) only when SteamGameId is set: a flat Windows game goes without
         steam_game_id=f"export SteamGameId={appid}\n" if vr else "",
@@ -7863,7 +7922,7 @@ def cmd_finalize_pcvr(args):
     set_libovr_redirect(base, exe_rel, enabled=bool(args.get("libovr_redirect")), bundled=not revive)
     vr = args.get("vr", True) is not False  # False: a flat Windows game (no VR at all)
     write_proton_launcher(anchor, base, pkg, title, appid, tool, exe_rel, revive, args.get("env"), xr_layer,
-                          args.get("game_args") or [], oculus_hmd, vr=vr, fex_setup=args.get("fex_setup") or "")
+                          args.get("game_args") or [], oculus_hmd, vr=vr, fex_config=args.get("fex_config"))
     art_in = os.path.join(base, "incoming-artwork")
     if os.path.isdir(art_in):
         shutil.rmtree(os.path.join(anchor, "artwork"), ignore_errors=True)
@@ -7874,7 +7933,7 @@ def cmd_finalize_pcvr(args):
            "proton": tool["name"], "xr_layer": xr_layer, "oculus_hmd": oculus_hmd, "vr": vr,
            "libovr_redirect": bool(args.get("libovr_redirect")),
            "launcher": {"env": args.get("env") or {}, "game_args": args.get("game_args") or [],
-            "fex_setup": args.get("fex_setup") or ""},
+                        "fex_config": fex_config_keys(args.get("fex_config"))},
            "recipe": args.get("recipe"),
            "installed_by": "frameport",
            "files": {t: manifests.get(t) or {} for t in PCVR_TREES},
@@ -8828,7 +8887,7 @@ def rebase_launcher(dep, anchor, new):
             write_proton_launcher(anchor, new, pkg, dep.get("title") or pkg, dep["appid"], tool, dep["exe"],
                                   dep.get("revive", True), launcher.get("env"), dep.get("xr_layer"),
                                   launcher.get("game_args") or [], dep.get("oculus_hmd"), vr=dep.get("vr", True),
-                                  fex_setup=launcher.get("fex_setup") or "")
+                                  fex_config=launcher.get("fex_config"))
             return
         text = replace_path(text, old, new)
     else:
@@ -13036,6 +13095,9 @@ def main():
         return 0
     if len(sys.argv) >= 4 and sys.argv[1] == "_offline_guard":
         offline_guard(sys.argv[2], sys.argv[3])
+        return 0
+    if len(sys.argv) >= 4 and sys.argv[1] == "_fex_config":
+        merge_fex_config(sys.argv[2], json.loads(sys.argv[3]))
         return 0
     if len(sys.argv) >= 4 and sys.argv[1] == "_loopback_bridge":
         loopback_bridge(sys.argv[2], sys.argv[3])

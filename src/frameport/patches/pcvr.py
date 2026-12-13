@@ -155,38 +155,31 @@ class XrTimefix(_PcvrPatch):
 class X87Precision(_PcvrPatch):
     id = "pcvr.x87_precision"
     title = "Full-precision x87 (FEX, old Unity games)"
-    description = ("Writes FEX config X87ReducedPrecision=0 for this game's Proton prefix before launch. FEX's fast "
-                   "low-precision x87 mode breaks old Unity 5.x mono games on the Frame: the game jumps into FEX's "
-                   "no-execute region and dies ~12s after start (C0000005, 'NoExec instruction in entry block'). "
-                   "Full precision keeps the process alive. Proton rewrites proton-fex-config.json at every launch, "
-                   "so the launcher re-writes it before each exec. See https://github.com/spoopyghosty0/frameport "
-                   "issue (VR Kanojo 2017).")
+    description = ("Runs the game's 32-bit x87 floating-point code at full precision in FEX (X87ReducedPrecision=0 in "
+                   "the game's Proton FEX config). FEX's fast reduced-precision x87 mode breaks the Mono runtime of "
+                   "old Unity 5.x games: about 12 s after start the game jumps into FEX's no-execute region and dies "
+                   "(C0000005, 'NoExec instruction in entry block' in launch.log). Slower floating-point code; "
+                   "applied with Update on Frame.")
     order = 26
     experimental = True
 
     def detect(self, analysis):
-        if not _rift(analysis):
-            return None
-        # opt-in only: the exact Unity versions that need it are unknown, and the fix is unverified end to end
-        return None
+        return None  # opt-in: which Unity versions need it isn't known (VR Kanojo 2017, PR #693)
 
 
 class MonoModded(_PcvrPatch):
     id = "pcvr.mono_modded"
-    title = "Unity Mono + runtime patchers (IPA/Harmony/MonoMod)"
-    description = ("For old Unity 5.x mono games modded with runtime-patching stacks (IPA, Harmony, MonoMod, "
-                   "BepInEx-on-Mono...): disables FEX's MonoHacks (which corrupt patched methods, FEX #6127) and "
-                   "sets MONO_DEBUG=explicit-null-checks so the JIT emits real null tests instead of fault-based "
-                   "checks, whose handler fixup loops forever under FEX (fixed heap-page access-violation storms). "
-                   "Makes such games boot to a live window instead of dying 12s after start. See the VR Kanojo 2017 "
-                   "issue for the full recipe.")
+    title = "Unity Mono with mods (IPA, Harmony, MonoMod)"
+    description = ("For old Unity 5.x Mono games with runtime-patching mods (IPA, Harmony, MonoMod, BepInEx on Mono): "
+                   "turns off FEX's MonoHacks, which break methods patched at runtime (FEX #6127), and sets "
+                   "MONO_DEBUG=explicit-null-checks, so Mono tests for null itself instead of relying on access "
+                   "faults, which FEX doesn't resume correctly (an endless stream of access violations on one heap "
+                   "page). Usually together with pcvr.x87_precision. Applied with Update on Frame.")
     order = 27
     experimental = True
 
     def detect(self, analysis):
-        if not _rift(analysis):
-            return None
-        return None  # manual opt-in; auto-detection of IPA/Harmony-modded builds is future work
+        return None  # opt-in: modded builds aren't detected
 
 
 class NoCrashReporter(_PcvrPatch):
@@ -296,7 +289,7 @@ class VrOverlay(_PcvrPatch):
 
 
 for _cls in (VrOverlay, RepackLauncher, LaunchArgs, Revive, ReviveOpenVR, LibovrRedirect, NoCrashReporter, OculusUnreal,
-             XrTimefix, ProtonLog, ProtonTool, ProtonEnv, SteamvrTuning):
+             XrTimefix, X87Precision, MonoModded, ProtonLog, ProtonTool, ProtonEnv, SteamvrTuning):
     register(_cls)
 
 
@@ -326,21 +319,17 @@ def loader_overrides(recipe) -> str:
     return f"{','.join(names)}=n,b" if names else ""
 
 
-def fex_setup(recipe) -> str:
-    """Shell lines the Frame launcher runs before exec: game-specific FEX config writes.
-
-    Proton rewrites compatdata/proton-fex-config.json at every launch (FEX env vars don't reach it), so
-    patches that need FEX config state have to re-write the file from the launcher on each start."""
-    cfg = {"SilentLog": "0"}
+def fex_config(recipe) -> dict[str, str]:
+    """FEX config keys for the game's Proton FEX config (pcvr.x87_precision, pcvr.mono_modded). The agent's launcher
+    merges them into compatdata/proton-fex-config.json and points FEX_APP_CONFIG at it: Proton rewrites that file at
+    every start unless FEX_APP_CONFIG is set, and FEX_* variables such as FEX_X87REDUCEDPRECISION were found not to
+    reach FEX inside Wine (PR #693)."""
+    cfg = {}
     if "pcvr.x87_precision" in recipe.patches:
         cfg["X87ReducedPrecision"] = "0"
     if "pcvr.mono_modded" in recipe.patches:
         cfg["MonoHacks"] = "0"
-    if len(cfg) == 1:
-        return ""
-    import json as _json
-    config = _json.dumps({"Config": cfg, "ThunksDB": {}}, separators=(",", ":"))
-    return f'printf "%s\\n" \'{config}\' > "$STEAM_COMPAT_DATA_PATH/proton-fex-config.json"'
+    return cfg
 
 
 def launch_env(recipe) -> dict[str, str]:
