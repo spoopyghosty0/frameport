@@ -1379,6 +1379,7 @@ Stops a crash a few seconds after start in some Unreal games with anti-aliasing 
 - **Suggested:** not automatically; set on the game page (Customize), by a recipe or after a launch test.
 - **Catalog games (1):** Star Wars Pinball VR.
 - **Suggested by launch-test signatures:**
+  - `unreal-gl-program-missing` (fatal): The game's graphics crashed because Unreal drew with a shader the Frame's GL driver (Mesa/Zink) had refused to compile, for example textureLod on a video texture (Realms of Flow).
   - `unreal-msrtt-crash` (fatal): The game's graphics crashed a few seconds after start.
 - **Source:** [patches/frame/vrapi_bridge.py](../src/frameport/patches/frame/vrapi_bridge.py)
 

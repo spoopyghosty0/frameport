@@ -826,3 +826,10 @@ def test_gles_rgba8_eye_swapchain_points_at_srgb_twin_linear():
     on = log + ("09-28 17:39:07.000  1147  1174 I FrameBridge: srgb_twin_linear: sRGB write off in the game's GL "
                 "context 0x1\n")
     assert "gles-rgba8-srgb-twin" not in {f.id for f in triage(LOG_OK + on, "RUNNING", "com.example.game").findings}
+
+
+def test_unreal_gl_program_missing_suggests_the_shim():
+    log = ("12-26 00:48:56.000  1200  1200 F DEBUG   :       #00 pc 0000000006b7f1c4  /data/app/base.apk!libUE4.so "
+           "(FOpenGLDynamicRHI::BindPendingShaderState(FOpenGLContextState&)+276)")
+    hits = [f for f in triage(log).findings if f.id == "unreal-gl-program-missing"]
+    assert hits and "frame.unreal_gl_shim" in hits[0].suggest

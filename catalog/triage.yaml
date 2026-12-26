@@ -301,6 +301,11 @@ signatures:
     severity: fatal
     diagnosis: The game's graphics crashed a few seconds after start. Its render thread jumped to address 0x10000 in the Frame's GL driver (Mesa/Zink), which reads past a render-pass cache when a game uses multisampled render-to-texture (Unreal's mobile MSAA, for example Star Wars Pinball VR); the GL shim hides that extension.
     suggest: [frame.unreal_gl_shim, frame.unity_gl_shim]
+  - id: unreal-gl-program-missing
+    pattern: 'FOpenGLDynamicRHI::BindPendingShaderState'
+    severity: fatal
+    diagnosis: The game's graphics crashed because Unreal drew with a shader the Frame's GL driver (Mesa/Zink) had refused to compile, for example textureLod on a video texture (Realms of Flow). The GL shim corrects known cases and logs the shader that failed.
+    suggest: [frame.unreal_gl_shim]
   - id: unreal-splash-frame-stall
     pattern: '(?s)\A(?=.*CSxrSession::WaitFrame)(?=.*FSplash::RenderFrame_RenderThread)(?=.*FlushRenderingCommands)'
     severity: error
