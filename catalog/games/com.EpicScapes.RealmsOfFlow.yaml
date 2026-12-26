@@ -1,0 +1,24 @@
+package: com.EpicScapes.RealmsOfFlow
+title: Realms of Flow
+status: works
+notes: Starts and plays at 72 fps.
+details: 'Unreal 4 (GLES). Its video shader calls textureLod on a samplerExternalOES, which Mesa rejects; Unreal then
+  drew with the unlinked program and crashed about 10 s after start (FOpenGLDynamicRHI::BindPendingShaderState):
+  frame.unreal_gl_shim, whose shim turns that call into texture from FramePort 1.4.3 on.'
+tested_version: 1.0.52
+engine: Unreal
+xr: VrApi
+overport_extra:
+- patch_disable_space_warp
+frame:
+- frame.unreal_skip_obb_check
+- frame.hw_video_decode
+- frame.unreal_noreserve
+- frame.unreal_gl_shim
+adapter:
+  haptic_fix: 1
+verified:
+  date: '2026-12-26'
+  known_good_sha256: 6886b88b9dbb6baf8a36558f14222783d0a02783231e81e3c5f3f30082ad54af
+source_hint: Realms of Flow
+min_app: 1.4.3

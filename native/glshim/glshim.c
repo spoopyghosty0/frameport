@@ -343,7 +343,18 @@ static char *precision_fix(GLuint sh, const char *src) {
     return out;
 }
 
+// samplerExternalOES textureLod (always on, see glfix.h): a fixed copy of the source, else NULL
+static int external_logs;
+static char *external_fix(GLuint sh, const char *src) {
+    int n = 0;
+    char *out = glfix_external_texture_lod(src, &n);
+    if (out && external_logs < 16) { ++external_logs; LOG("external textures: shader %u: %d textureLod -> texture", sh, n); }
+    return out;
+}
+
 static char *concat_sources(GLsizei count, const GLchar *const *strs, const GLint *lens) {
+    for (GLsizei i = 0; i < count; ++i)
+        if (!strs[i]) return NULL;  // left to the driver
     size_t total = 0;
     for (GLsizei i = 0; i < count; ++i) total += lens && lens[i] >= 0 ? (size_t)lens[i] : strlen(strs[i]);
     char *src = malloc(total + 1);
@@ -570,6 +581,8 @@ static void w_shaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, 
         for (char *p = src; (p = strstr(p, "GL_OVR_multiview")); p += 16) { p[0] = 'N'; p[1] = 'O'; ++n; }
         if (n && pragma_logs < 6) { ++pragma_logs; LOG("shader %u: disabled %d multiview reference(s)", sh, n); }
     }
+    char *external = external_fix(sh, src);
+    if (external) { free(src); src = external; }
     if (have_implicit_conv < 0) {
         have_implicit_conv = ext_supported("GL_EXT_shader_implicit_conversions");
         LOG("GL_EXT_shader_implicit_conversions=%d GL_EXT_gpu_shader5=%d", have_implicit_conv,
@@ -829,20 +842,20 @@ BV(0) BV(1) BV(2)
 #undef BV
 
 // Direct imports of a game library that loads the shim first (DT_NEEDED): these come before libGLESv3's. Plain
-// pass-through unless a per-game fix is on.
+// pass-through unless a per-game fix is on (glShaderSource also: the external-texture fix, for shaders that need it).
 EXPORT void glShaderSource(GLuint sh, GLsizei count, const GLchar *const *strs, const GLint *lens) {
     pthread_once(&once, init);
     if (!d.ShaderSource) return;
-    if (highp_markers[0] && count > 0 && strs) {
+    if (count > 0 && strs) {  // Unreal imports glShaderSource directly
         char *src = concat_sources(count, strs, lens);
-        char *highp = src ? precision_fix(sh, src) : NULL;
+        char *external = src ? external_fix(sh, src) : NULL;
+        char *highp = src ? precision_fix(sh, external ? external : src) : NULL;
+        const GLchar *fixed = highp ? highp : external;
+        if (fixed) d.ShaderSource(sh, 1, &fixed, NULL);
+        free(highp);
+        free(external);
         free(src);
-        if (highp) {
-            const GLchar *one = highp;
-            d.ShaderSource(sh, 1, &one, NULL);
-            free(highp);
-            return;
-        }
+        if (fixed) return;
     }
     d.ShaderSource(sh, count, strs, lens);
 }
